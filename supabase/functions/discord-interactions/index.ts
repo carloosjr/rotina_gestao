@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.8"
+import { ehComandoPonto, tratarComandoPonto } from "./ponto.ts"
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -49,6 +50,15 @@ serve(async (req) => {
     // 2. Verificação de PING do Discord (Endpoint Verification)
     if (type === 1) {
       return new Response(JSON.stringify({ type: 1 }), {
+        headers: { 'Content-Type': 'application/json' },
+      })
+    }
+
+    // 2.1 Slash commands de relatorio de ponto (type 2: APPLICATION_COMMAND)
+    if (type === 2 && data?.name && ehComandoPonto(data.name)) {
+      const supabasePonto = createClient(Deno.env.get('SUPABASE_URL') || '', Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '')
+      const resposta = await tratarComandoPonto(supabasePonto, body)
+      return new Response(JSON.stringify({ type: 4, data: resposta }), {
         headers: { 'Content-Type': 'application/json' },
       })
     }
