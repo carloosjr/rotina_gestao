@@ -5,7 +5,7 @@
 
 const FUSO = 'America/Campo_Grande'
 const COR = 0xed4245
-const COMANDOS = ['ponto-hoje', 'atrasos', 'ranking-atrasos', 'ponto']
+const COMANDOS = ['ponto-hoje', 'atrasos', 'ranking-atrasos', 'atrasos-colaborador', 'ponto']
 
 type Resp = { content?: string; embeds?: any[]; flags?: number }
 
@@ -175,6 +175,52 @@ async function ranking(supabase: any, opts: Record<string, any>): Promise<Resp> 
   }] }
 }
 
+const DIAS_SEMANA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb']
+
+// Atrasos de entrada de uma pessoa nos ultimos N dias (tabela atrasos)
+async function atrasosColaborador(supabase: any, opts: Record<string, any>): Promise<Resp> {
+  const dias = Math.min(Math.max(parseInt(opts.dias, 10) || 30, 1), 365)
+  const busca = normalizar(opts.nome)
+  if (!busca) return { content: 'ℹ️ Informe o nome do colaborador.' }
+
+  const { data: profs } = await supabase.from('profiles').select('id,nome').limit(1000)
+  let achados = (profs || []).filter((p: any) => normalizar(p.nome).includes(busca))
+  if (!achados.length) return { content: `ℹ️ Ninguém encontrado com "${busca}".` }
+  if (achados.length > 1) {
+    const exato = achados.filter((p: any) => normalizar(p.nome) === busca)
+    if (exato.length !== 1) {
+      return { content: `ℹ️ ${achados.length} resultados. Seja mais específico: ${achados.slice(0, 10).map((p: any) => p.nome).join(', ')}${achados.length > 10 ? '…' : ''}` }
+    }
+    achados = exato
+  }
+  const pessoa = achados[0]
+
+  const desde = hojeISO(-(dias - 1)) // inclui hoje
+  const { data: atr, error } = await supabase.from('atrasos').select('data,minutos_atraso')
+    .eq('user_id', pessoa.id).gte('data', desde).order('data', { ascending: false }).limit(1000)
+  if (error) throw new Error(error.message)
+
+  const embed: any = { title: `🚨 Atrasos de ${pessoa.nome} — últimos ${dias} dia(s)`, color: COR, fields: [],
+    footer: { text: `Desde ${dataBR(desde)} • atrasos de entrada (tabela atrasos)` } }
+  if (!atr?.length) {
+    embed.description = `✅ Nenhum atraso de entrada registrado desde ${dataBR(desde)}.`
+    return { embeds: [embed] }
+  }
+  const total = atr.reduce((s: number, a: any) => s + (a.minutos_atraso || 0), 0)
+  const maior = atr.reduce((m: any, a: any) => ((a.minutos_atraso || 0) > (m.minutos_atraso || 0) ? a : m), atr[0])
+  embed.description =
+    `**${atr.length}** atraso(s) • **${dur(total)}** no total • média **${Math.round(total / atr.length)} min**\n` +
+    `Maior: **+${maior.minutos_atraso || 0} min** em ${dataBR(maior.data)}`
+  const linhas = atr.map((a: any) => `• ${dataBR(a.data)} (${DIAS_SEMANA[new Date(`${a.data}T12:00:00Z`).getUTCDay()]}) — **+${a.minutos_atraso || 0} min**`)
+  const campos = camposDeLinhas('📅 Dias', linhas)
+  let tam = embed.title.length + embed.description.length + embed.footer.text.length
+  for (const c of campos) {
+    if (embed.fields.length >= 24 || tam + c.name.length + c.value.length > 5600) break
+    embed.fields.push(c); tam += c.name.length + c.value.length
+  }
+  return { embeds: [embed] }
+}
+
 async function pontoColaborador(supabase: any, opts: Record<string, any>): Promise<Resp> {
   const dataISO = parseData(opts.data) || hojeISO()
   const busca = normalizar(opts.nome)
@@ -211,6 +257,7 @@ export async function tratarComandoPonto(supabase: any, interaction: any): Promi
       case 'ponto-hoje': return await pontoHoje(supabase, opts)
       case 'atrasos': return await atrasos(supabase, opts)
       case 'ranking-atrasos': return await ranking(supabase, opts)
+      case 'atrasos-colaborador': return await atrasosColaborador(supabase, opts)
       case 'ponto': return await pontoColaborador(supabase, opts)
     }
   } catch (err: any) {
