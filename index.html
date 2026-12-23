@@ -2059,7 +2059,25 @@
                 Atendimentos em Grupos de WhatsApp
               </h3>
             </div>
-            <span id="plantaoGruposCountBadge" class="text-[11px] font-bold text-slate-400">0 atendimentos</span>
+            <div class="flex items-center gap-3">
+              <span id="plantaoGruposCountBadge" class="text-[11px] font-bold text-slate-400">0 atendimentos</span>
+              <button type="button" onclick="toggleGerenciarGrupos()" class="btn-outline px-2.5 py-1 text-[11px] font-bold flex items-center gap-1.5">
+                <i class="ti ti-settings text-xs"></i>
+                <span>Gerenciar grupos</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Cadastro de grupos -->
+          <div id="gerenciarGruposPanel" class="hidden bg-[#181818] p-3.5 rounded-xl border border-[#2a2a2a] space-y-3">
+            <div class="flex flex-col sm:flex-row gap-2.5">
+              <input type="text" id="novoGrupoInput" maxlength="80" placeholder="Nome do novo grupo" aria-label="Nome do novo grupo" onkeydown="if (event.key === 'Enter') cadastrarGrupo()" class="flex-1 system-input px-3 py-2 text-xs text-white" />
+              <button type="button" onclick="cadastrarGrupo()" class="btn-accent px-4 py-2 text-xs font-bold rounded-lg flex items-center justify-center gap-1.5 whitespace-nowrap active:scale-95">
+                <i class="ti ti-plus text-xs"></i>
+                <span>Cadastrar</span>
+              </button>
+            </div>
+            <div id="gruposCadastradosList" class="flex flex-wrap gap-1.5 max-h-48 overflow-y-auto"></div>
           </div>
 
           <!-- Form: Início de Atendimento -->
@@ -2067,31 +2085,6 @@
             <div class="flex-1 min-w-[220px]">
               <select id="grupoSelectInput" class="w-full system-input px-3 py-2 text-xs text-white">
                 <option value="" disabled selected>Selecione o grupo</option>
-                <option value="Glaçaí">Glaçaí</option>
-                <option value="Maná Comendoria">Maná Comendoria</option>
-                <option value="Eldorado">Eldorado</option>
-                <option value="TRATT">TRATT</option>
-                <option value="Sonho Doce">Sonho Doce</option>
-                <option value="Miss Make">Miss Make</option>
-                <option value="Famiglia Muccini">Famiglia Muccini</option>
-                <option value="Belém Velho Restaurante">Belém Velho Restaurante</option>
-                <option value="Materiais MDW">Materiais MDW</option>
-                <option value="Marterra">Marterra</option>
-                <option value="Panificadora Eldorado">Panificadora Eldorado</option>
-                <option value="Panificadora Prime">Panificadora Prime</option>
-                <option value="Espetinho da Praia">Espetinho da Praia</option>
-                <option value="DLIGHT">DLIGHT</option>
-                <option value="PORTO 60">PORTO 60</option>
-                <option value="JS MOTOS AVELLOZ">JS MOTOS AVELLOZ</option>
-                <option value="Conexfer">Conexfer</option>
-                <option value="Magnum">Magnum</option>
-                <option value="Liderança Motos">Liderança Motos</option>
-                <option value="Personalitte">Personalitte</option>
-                <option value="Farina">Farina</option>
-                <option value="Grao Forneria">Grao Forneria</option>
-                <option value="Hidrauldiesel Truck S">Hidrauldiesel Truck S</option>
-                <option value="Mibra">Mibra</option>
-                <option value="Seu Joao - Bar e Restaurante">Seu Joao - Bar e Restaurante</option>
               </select>
             </div>
 
@@ -4923,14 +4916,16 @@
       { id: 'chat', canal: 'Chat', responsavel: 'Otávio / Gilseph', previsto: '20:00', statusInicial: 'Ativo até 20h', statusBadgeClass: 'bg-[#22c55e]/15 text-[#22c55e] border border-[#22c55e]/30' }
     ];
 
-    const GRUPOS_WHATSAPP = [
-      'Glaçaí', 'Maná Comendoria', 'Eldorado', 'TRATT', 'Sonho Doce', 'Miss Make',
+    // Lista inicial: vale até o primeiro cadastro/remoção, depois a lista salva na nuvem prevalece
+    const GRUPOS_WHATSAPP_PADRAO = [
+      'Glaçaí', 'Maná Comendoria', 'TRATT', 'Sonho Doce', 'Miss Make',
       'Famiglia Muccini', 'Belém Velho Restaurante', 'Materiais MDW', 'Marterra',
       'Panificadora Eldorado', 'Panificadora Prime', 'Espetinho da Praia', 'DLIGHT',
       'PORTO 60', 'JS MOTOS AVELLOZ', 'Conexfer', 'Magnum', 'Liderança Motos',
       'Personalitte', 'Farina', 'Grao Forneria', 'Hidrauldiesel Truck S', 'Mibra',
       'Seu Joao - Bar e Restaurante'
     ];
+    let gruposWhatsApp = [...GRUPOS_WHATSAPP_PADRAO];
 
     const RESPONSAVEIS_AGENDA = ['Matheus', 'Osiel', 'Bezerra', 'Hercílio'];
 
@@ -10639,6 +10634,147 @@ END \$\$;
       }).join('');
     }
 
+    // CADASTRO DE GRUPOS DE WHATSAPP
+    function renderGruposWhatsApp() {
+      const ordenados = [...gruposWhatsApp].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+
+      const select = document.getElementById('grupoSelectInput');
+      if (select) {
+        const selecionado = select.value;
+        const placeholder = new Option('Selecione o grupo', '', true, true);
+        placeholder.disabled = true;
+        select.replaceChildren(placeholder, ...ordenados.map(nome => new Option(nome, nome)));
+        if (ordenados.includes(selecionado)) select.value = selecionado;
+      }
+
+      const list = document.getElementById('gruposCadastradosList');
+      if (list) {
+        list.replaceChildren(...ordenados.map(nome => {
+          const chip = document.createElement('span');
+          chip.className = 'flex items-center gap-1.5 pl-2.5 pr-1 py-1 rounded-lg bg-[#252525] border border-[#2a2a2a] text-[11px] text-slate-200';
+          chip.append(nome);
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.title = `Remover ${nome}`;
+          btn.className = 'text-slate-500 hover:text-rose-400 px-1';
+          btn.innerHTML = '<i class="ti ti-x"></i>';
+          btn.onclick = () => removerGrupo(nome);
+          chip.append(btn);
+          return chip;
+        }));
+      }
+    }
+
+    // Retorna false se a nuvem estiver configurada mas não puder ser lida
+    async function loadGruposWhatsApp() {
+      try {
+        const local = JSON.parse(localStorage.getItem('rotina_grupos_whatsapp_v1'));
+        if (Array.isArray(local)) gruposWhatsApp = local;
+      } catch(e) {}
+
+      let ok = true;
+      if (supabaseClient) {
+        try {
+          const { data, error } = await supabaseClient
+            .from('rotina_operacional_config')
+            .select('valor')
+            .eq('chave', 'grupos_whatsapp')
+            .maybeSingle();
+
+          if (error) {
+            ok = false;
+          } else if (Array.isArray(data?.valor?.lista)) {
+            gruposWhatsApp = data.valor.lista;
+            try {
+              localStorage.setItem('rotina_grupos_whatsapp_v1', JSON.stringify(gruposWhatsApp));
+            } catch(e) {}
+          }
+        } catch(err) {
+          ok = false;
+        }
+      }
+
+      renderGruposWhatsApp();
+      return ok;
+    }
+
+    // Relê a lista antes de gravar, para não apagar o que outra pessoa cadastrou
+    async function alterarGruposWhatsApp(alterar) {
+      if (!(await loadGruposWhatsApp())) {
+        showToast('Sem acesso à nuvem. A lista de grupos não foi alterada.');
+        return false;
+      }
+      const novaLista = alterar(gruposWhatsApp);
+      if (!novaLista) return false;
+
+      if (supabaseClient) {
+        try {
+          const { error } = await supabaseClient
+            .from('rotina_operacional_config')
+            .upsert({
+              chave: 'grupos_whatsapp',
+              valor: { lista: novaLista },
+              updated_at: new Date().toISOString()
+            }, { onConflict: 'chave' });
+          if (error) throw error;
+        } catch(e) {
+          showToast('Não foi possível salvar na nuvem. A lista de grupos não foi alterada.');
+          return false;
+        }
+      }
+
+      gruposWhatsApp = novaLista;
+      try {
+        localStorage.setItem('rotina_grupos_whatsapp_v1', JSON.stringify(gruposWhatsApp));
+      } catch(e) {}
+      renderGruposWhatsApp();
+      return true;
+    }
+
+    function toggleGerenciarGrupos() {
+      const panel = document.getElementById('gerenciarGruposPanel');
+      if (!panel) return;
+      panel.classList.toggle('hidden');
+      if (!panel.classList.contains('hidden')) loadGruposWhatsApp();
+    }
+
+    async function cadastrarGrupo() {
+      const input = document.getElementById('novoGrupoInput');
+      if (!input) return;
+      const nome = input.value.trim().replace(/\s+/g, ' ');
+      if (!nome) {
+        showToast('Informe o nome do grupo.');
+        return;
+      }
+
+      const salvo = await alterarGruposWhatsApp(lista => {
+        if (lista.some(g => g.localeCompare(nome, 'pt-BR', { sensitivity: 'base' }) === 0)) {
+          showToast('Esse grupo já está cadastrado.');
+          return null;
+        }
+        return [...lista, nome];
+      });
+
+      if (salvo) {
+        input.value = '';
+        showToast('Grupo cadastrado.');
+      }
+    }
+
+    function removerGrupo(nome) {
+      requestDeleteConfirmation({
+        title: 'Remover Grupo',
+        message: 'O grupo sai da lista de seleção. Os atendimentos já registrados são mantidos.',
+        detailsHtml: `<div class="font-bold text-white text-left">${nome.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</div>`,
+        confirmBtnText: 'Remover Grupo',
+        onConfirm: async () => {
+          if (await alterarGruposWhatsApp(lista => lista.filter(g => g !== nome))) {
+            showToast('Grupo removido da lista.');
+          }
+        }
+      });
+    }
+
     function adicionarAtendimentoGrupo() {
       const select = document.getElementById('grupoSelectInput');
       const inicioInput = document.getElementById('grupoInicioInput');
@@ -13126,6 +13262,8 @@ END \$\$;
 
       // 7. Carrega configurações e webhook do WhatsApp (Supabase + LocalStorage)
       loadWhatsAppConfig();
+      loadGruposWhatsApp();
+      window.addEventListener('focus', loadGruposWhatsApp);
 
       // 8. Inicializa e carrega casos do Gerador e Dashboard Smart
       initSmartModule();
