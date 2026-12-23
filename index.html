@@ -502,6 +502,57 @@
       font-weight: bold;
       font-size: 11px;
     }
+    .smart-filter-toolbar, .smart-filter-inputs {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem;
+      width: 100%;
+    }
+    .smart-search-box {
+      position: relative;
+      display: flex;
+      align-items: center;
+      flex: 1 1 280px;
+    }
+    .smart-search-icon {
+      position: absolute;
+      left: 0.75rem;
+      color: var(--text-muted);
+      pointer-events: none;
+    }
+    .smart-search-input {
+      width: 100%;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text-primary);
+      font-size: 0.8rem;
+      padding: 0.5rem 2rem 0.5rem 2.25rem;
+    }
+    .smart-search-input:focus {
+      outline: none;
+      border-color: var(--accent-1);
+    }
+    .smart-search-clear {
+      position: absolute;
+      right: 0.6rem;
+      color: var(--text-muted);
+    }
+    .smart-quality-bars {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 1rem;
+    }
+    .smart-quality-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.5rem;
+      margin-bottom: 0.35rem;
+      font-size: 0.8rem;
+    }
+    .smart-quality-bars .smart-progress-track { max-width: none; }
     .smart-quality-box {
       display: flex;
       align-items: center;
@@ -1230,13 +1281,11 @@
     <div class="navbar-page-title hidden sm:flex items-center">
       <span class="navbar-page-sep">|</span>
       <span class="navbar-page-name font-semibold text-slate-200">Gestão Operacional</span>
-      <span class="hidden md:inline-flex items-center gap-1 ml-2 text-[10px] font-mono px-2 py-0.5 rounded-full bg-[#181818] border border-[#2a2a2a] text-slate-400 font-bold" title="Operação regular de Segunda a Sexta-feira"><i class="ti ti-calendar text-[#fbbf24]"></i> Seg a Sex</span>
     </div>
 
     <!-- Live Clock Display Badge -->
     <div class="hidden lg:flex items-center gap-1.5 px-3 py-1 rounded-lg bg-[#181818] border border-[#2a2a2a] text-xs font-mono">
       <i class="ti ti-clock text-[#fbbf24]"></i>
-      <span class="text-slate-400 font-medium">Hora Atual:</span>
       <span id="liveClockDisplay" class="font-bold text-[#fbbf24]">--:--:--</span>
     </div>
 
@@ -1268,25 +1317,25 @@
       <!-- Feature 4: Voice / TTS Critical Alerts Toggle -->
       <button id="voiceAlertBtn" onclick="toggleVoiceAlerts()" title="Voz do Sistema e Alertas em Tarefas Críticas (Clique para alternar)" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-[#1c1c1c] text-[#22c55e] border border-[#22c55e]/40 hover:bg-[#252525] transition">
         <i id="voiceAlertIcon" class="ti ti-volume text-[#22c55e]"></i>
-        <span id="voiceAlertText" class="hidden sm:inline">Voz Ativa</span>
+        <span id="voiceAlertText" class="hidden 2xl:inline">Voz Ativa</span>
       </button>
 
       <!-- Realtime Status Indicator Badge -->
       <div id="realtimeBadge" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-[#1c1c1c] text-emerald-400 border border-emerald-500/30 transition shadow-xs" title="Sincronização em Tempo Real Ativa (Supabase Broadcast + WebSocket)">
         <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-        <span class="hidden md:inline">Tempo Real</span>
+        <span class="hidden 2xl:inline">Tempo Real</span>
       </div>
 
       <!-- Desktop Push Notification Permission Button -->
       <button id="notifPermBtn" onclick="requestBrowserNotificationPermission()" title="Ativar alertas desktop para a ronda de 30m" class="hidden md:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-[#1c1c1c] hover:bg-[#252525] text-slate-300 border border-[#2a2a2a] hover:border-[#fbbf24]/50 transition">
         <i id="notifPermIcon" class="ti ti-bell text-[#fbbf24]"></i>
-        <span id="notifPermText">Alertas Desktop</span>
+        <span id="notifPermText" class="hidden 2xl:inline">Alertas Desktop</span>
       </button>
 
       <!-- TV Mode Button -->
       <button onclick="toggleTvMode(true)" title="Modo TV / Wallboard (Atalho: T)" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-[#1c1c1c] hover:bg-[#252525] text-slate-300 border border-[#2a2a2a] hover:border-[#404040] transition">
         <i class="ti ti-device-tv text-[#fbbf24]"></i>
-        <span class="hidden sm:inline">Modo TV</span>
+        <span class="hidden 2xl:inline">Modo TV</span>
         <kbd class="text-[9px] bg-[#111111] px-1 py-0.2 rounded text-slate-400 font-mono border border-[#2a2a2a]">T</kbd>
       </button>
 
@@ -1306,6 +1355,45 @@
   <!-- Secondary Navigation & Control Strip -->
   <div class="bg-[#0e0e0e] border-b border-[#2a2a2a] px-4 sm:px-6 py-2.5">
     <div class="max-w-[1800px] w-full mx-auto flex flex-col gap-2.5">
+      <!-- Primary Modules Navigation Bar -->
+      <div class="flex items-center justify-between gap-3 border-b border-[#2a2a2a]/80 pb-2.5 overflow-x-auto">
+        <div class="flex items-center space-x-2 shrink-0">
+          <button onclick="switchMainView('routine')" id="moduleTab-routine" class="filter-tab active" title="Trilha diária, rondas WorkDesk, almoços e senso de dono (atalho 1)">
+            <i class="ti ti-clock"></i>
+            <span>Trilha &amp; Rotina Diária</span>
+          </button>
+
+          <button onclick="switchMainView('plantao')" id="moduleTab-plantao" class="filter-tab" title="Monitoramento de canais, atendimentos em grupos, filas e ligações da central (atalho 2)">
+            <i class="ti ti-moon-stars text-[#fbbf24]"></i>
+            <span>Acompanhamento do Plantão</span>
+            <span id="moduleBadgePlantao" class="text-[10px] px-1.5 py-0.2 rounded-full bg-[#fbbf24]/20 text-[#fbbf24] font-bold border border-[#fbbf24]/30 hidden">0</span>
+          </button>
+
+          <button onclick="switchMainView('agenda')" id="moduleTab-agenda" class="filter-tab" title="Validação de OCs indevidas na agenda dos especialistas (atalho 3)">
+            <i class="ti ti-calendar-exclamation text-amber-400"></i>
+            <span>Validação de Agenda</span>
+            <span id="moduleBadgeAgenda" class="text-[10px] px-1.5 py-0.2 rounded-full bg-amber-500/20 text-amber-400 font-bold border border-amber-500/30 hidden">0</span>
+          </button>
+
+          <button onclick="switchMainView('smartDashboard')" id="moduleTab-smartDashboard" class="filter-tab" title="Dashboard analítico, gráficos de falhas e histórico de Casos Smart (atalho 4)">
+            <i class="ti ti-chart-bar text-cyan-400"></i>
+            <span>Dashboard Smart</span>
+            <span id="moduleBadgeSmartCasos" class="text-[10px] px-1.5 py-0.2 rounded-full bg-cyan-500/20 text-cyan-400 font-bold border border-cyan-500/30 hidden">0</span>
+          </button>
+
+          <button onclick="switchMainView('smartGerador')" id="moduleTab-smartGerador" class="filter-tab" title="Gerador padronizado de casos e bugs do Smart POS (atalho 5)">
+            <i class="ti ti-device-mobile text-emerald-400"></i>
+            <span>Gerador de Caso Smart</span>
+          </button>
+
+          <button onclick="switchMainView('all')" id="moduleTab-all" class="filter-tab" title="Exibir todos os módulos integrados em uma única tela">
+            <i class="ti ti-layers-linked"></i>
+            <span>Visão Integrada (Tudo)</span>
+          </button>
+        </div>
+
+      </div>
+
       <!-- Row: Floor Coverage & WorkDesk 30m Micro-Controls -->
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <!-- Live Coverage Slot Label -->
@@ -1359,58 +1447,6 @@
             <span class="hidden sm:inline">Passagem 19h</span>
             <kbd class="text-[9px] bg-black/30 px-1 py-0.2 rounded text-slate-300 font-mono font-bold">P</kbd>
           </button>
-        </div>
-      </div>
-
-      <!-- Primary Modules Navigation Bar -->
-      <div class="flex items-center justify-between gap-3 border-t border-[#2a2a2a]/80 pt-2.5 pb-2 overflow-x-auto">
-        <div class="flex items-center space-x-2 shrink-0">
-          <span class="text-xs font-bold text-slate-400 uppercase tracking-wider shrink-0 flex items-center gap-1.5 pl-0.5 pr-1">
-            <i class="ti ti-layout-grid text-[#fbbf24]"></i>
-            <span>Módulo:</span>
-          </span>
-
-          <button onclick="switchMainView('routine')" id="moduleTab-routine" class="filter-tab active" title="Trilha diária, rondas WorkDesk, almoços e senso de dono">
-            <i class="ti ti-clock"></i>
-            <span>Trilha &amp; Rotina Diária</span>
-          </button>
-
-          <button onclick="switchMainView('plantao')" id="moduleTab-plantao" class="filter-tab" title="Monitoramento de canais, atendimentos em grupos, filas e ligações da central">
-            <i class="ti ti-moon-stars text-[#fbbf24]"></i>
-            <span>Acompanhamento do Plantão</span>
-            <span id="moduleBadgePlantao" class="text-[10px] px-1.5 py-0.2 rounded-full bg-[#fbbf24]/20 text-[#fbbf24] font-bold border border-[#fbbf24]/30 hidden">0</span>
-          </button>
-
-          <button onclick="switchMainView('agenda')" id="moduleTab-agenda" class="filter-tab" title="Validação de OCs indevidas na agenda dos especialistas">
-            <i class="ti ti-calendar-exclamation text-amber-400"></i>
-            <span>Validação de Agenda</span>
-            <span id="moduleBadgeAgenda" class="text-[10px] px-1.5 py-0.2 rounded-full bg-amber-500/20 text-amber-400 font-bold border border-amber-500/30 hidden">0</span>
-          </button>
-
-          <button onclick="switchMainView('smartDashboard')" id="moduleTab-smartDashboard" class="filter-tab" title="Dashboard analítico, gráficos de falhas e histórico de Casos Smart">
-            <i class="ti ti-chart-bar text-cyan-400"></i>
-            <span>Dashboard Smart</span>
-            <span id="moduleBadgeSmartCasos" class="text-[10px] px-1.5 py-0.2 rounded-full bg-cyan-500/20 text-cyan-400 font-bold border border-cyan-500/30 hidden">0</span>
-          </button>
-
-          <button onclick="switchMainView('smartGerador')" id="moduleTab-smartGerador" class="filter-tab" title="Gerador padronizado de casos e bugs do Smart POS">
-            <i class="ti ti-device-mobile text-emerald-400"></i>
-            <span>Gerador de Caso Smart</span>
-          </button>
-
-          <button onclick="switchMainView('all')" id="moduleTab-all" class="filter-tab" title="Exibir todos os módulos integrados em uma única tela">
-            <i class="ti ti-layers-linked"></i>
-            <span>Visão Integrada (Tudo)</span>
-          </button>
-        </div>
-
-        <div class="hidden xl:flex items-center gap-2 text-xs text-slate-400 shrink-0">
-          <span>Atalhos:</span>
-          <kbd class="text-[10px] bg-[#181818] border border-[#2a2a2a] px-1.5 py-0.5 rounded text-slate-300 font-mono">1: Rotina</kbd>
-          <kbd class="text-[10px] bg-[#181818] border border-[#2a2a2a] px-1.5 py-0.5 rounded text-slate-300 font-mono">2: Plantão</kbd>
-          <kbd class="text-[10px] bg-[#181818] border border-[#2a2a2a] px-1.5 py-0.5 rounded text-slate-300 font-mono">3: Agenda</kbd>
-          <kbd class="text-[10px] bg-[#181818] border border-[#2a2a2a] px-1.5 py-0.5 rounded text-slate-300 font-mono">4: Dash Smart</kbd>
-          <kbd class="text-[10px] bg-[#181818] border border-[#2a2a2a] px-1.5 py-0.5 rounded text-slate-300 font-mono">5: Gerador Smart</kbd>
         </div>
       </div>
 
@@ -1496,304 +1532,165 @@
     <!-- ========================================================================= -->
     <div id="routineModuleContainer" class="space-y-6">
 
-    <!-- HIGH-PRIORITY COMMAND CENTER: WorkDesk 30m Routine Spotlight -->
-    <section id="rondaProminentSection" class="system-card relative p-5 sm:p-6 transition-all duration-300 border ronda-glow bg-[#1c1c1c] border-[#2a2a2a] overflow-hidden shadow-2xl">
-      <!-- Subtle Ambient Glow -->
-      <div class="absolute -right-16 -top-16 w-64 h-64 bg-[#fbbf24]/5 rounded-full blur-3xl pointer-events-none"></div>
-      <div class="absolute -left-16 -bottom-16 w-64 h-64 bg-[#4f46e5]/5 rounded-full blur-3xl pointer-events-none"></div>
-      
-      <!-- Top Colored Accent Bar (Estilo .aviso-card do sistema_chat) -->
-      <div class="absolute top-0 left-0 right-0 h-1 bg-[#fbbf24]"></div>
+    <!-- FOCO DO MOMENTO: Ronda WorkDesk + Atividade atual, lado a lado -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
 
-      <div class="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
-        <!-- Left: Badge, Mission & Focal Points -->
-        <div class="space-y-3 max-w-2xl">
-          <div class="flex items-center gap-2.5 flex-wrap">
-            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-black uppercase tracking-wider bg-[#fbbf24]/15 text-[#fbbf24] border border-[#fbbf24]/30">
-              <span class="relative flex h-2 w-2">
-                <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#fbbf24] opacity-75"></span>
-                <span class="relative inline-flex rounded-full h-2 w-2 bg-[#fbbf24]"></span>
-              </span>
-              <span>Atividade Crítica Contínua</span>
-            </span>
+    <!-- Ronda WorkDesk 30m -->
+    <section id="rondaProminentSection" class="lg:col-span-5 system-card relative p-4 sm:p-5 transition-all duration-300 border ronda-glow bg-[#1c1c1c] border-[#2a2a2a] overflow-hidden shadow-xl flex flex-col gap-3">
+      <div class="flex items-center justify-between gap-2 flex-wrap">
+        <h2 class="text-sm sm:text-base font-bold text-white flex items-center gap-2" title="Verificar a cada 30 minutos: Painel WorkDesk, Filas &amp; Logons, TMA Excedido e Chama Gestor">
+          <i class="ti ti-rotate-clockwise text-[#fbbf24]"></i>
+          <span>Ronda WorkDesk</span>
+          <span class="text-[11px] font-medium text-slate-400">a cada 30 min</span>
+        </h2>
+        <span id="rondaStatusBadge" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-[#22c55e]/15 text-[#22c55e] border border-[#22c55e]/30">
+          <i class="ti ti-circle-check"></i>
+          <span>Ronda em Dia</span>
+        </span>
+      </div>
 
-            <span id="rondaStatusBadge" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-[#22c55e]/15 text-[#22c55e] border border-[#22c55e]/30">
-              <i class="ti ti-circle-check"></i>
-              <span>Ronda em Dia</span>
-            </span>
-
-            <span class="text-xs text-slate-400 font-medium">
-              Frequência: <strong class="text-slate-200">A cada 30 minutos (Todos os Gestores)</strong>
-            </span>
-          </div>
-
-          <div>
-            <h2 class="text-lg sm:text-xl font-bold text-white tracking-tight flex items-center gap-2">
-              <i class="ti ti-rotate-clockwise text-[#fbbf24]"></i>
-              <span>Ronda de Auditoria Periódica - WorkDesk & Produtividade</span>
-            </h2>
-            <p class="text-xs sm:text-sm text-slate-300 mt-1 leading-relaxed">
-              Supervisão em tempo real de filas, chamados e balanceamento para manter a operação sob controle.
-            </p>
-          </div>
-
-          <!-- Micro-guidelines for the round -->
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
-            <div class="bg-[#252525] border border-[#2a2a2a] rounded-lg p-2 flex items-center gap-2">
-              <i class="ti ti-chart-bar text-[#fbbf24] text-sm"></i>
-              <span class="text-[11px] font-medium text-slate-300">Painel WorkDesk</span>
-            </div>
-            <div class="bg-[#252525] border border-[#2a2a2a] rounded-lg p-2 flex items-center gap-2">
-              <i class="ti ti-users text-[#fbbf24] text-sm"></i>
-              <span class="text-[11px] font-medium text-slate-300">Filas & Logons</span>
-            </div>
-            <div class="bg-[#252525] border border-[#2a2a2a] rounded-lg p-2 flex items-center gap-2">
-              <i class="ti ti-clock-exclamation text-[#fbbf24] text-sm"></i>
-              <span class="text-[11px] font-medium text-slate-300">TMA Excedido</span>
-            </div>
-            <div class="bg-[#252525] border border-[#2a2a2a] rounded-lg p-2 flex items-center gap-2">
-              <i class="ti ti-headset text-[#fbbf24] text-sm"></i>
-              <span class="text-[11px] font-medium text-slate-300">Chama Gestor</span>
-            </div>
-          </div>
+      <div class="flex items-end justify-between gap-3">
+        <div class="flex items-baseline gap-2">
+          <span id="rondaBigCountdown" class="font-mono text-3xl font-black text-[#fbbf24] tracking-tight">30:00</span>
+          <span class="text-[11px] text-slate-400 font-semibold">/ 30 min</span>
         </div>
-
-        <!-- Right: Countdown Clock, Progress Bar, Stats & Primary Button -->
-        <div class="bg-[#252525] border border-[#2a2a2a] rounded-xl p-4 sm:p-5 flex flex-col justify-between shrink-0 lg:w-96 shadow-xl space-y-3.5">
-          <div class="flex items-center justify-between">
-            <div>
-              <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 flex items-center gap-1">
-                <i class="ti ti-users text-[#fbbf24] text-xs"></i>
-                <span>Ciclo Unificado da Equipe</span>
-              </span>
-              <div class="flex items-baseline gap-2 mt-0.5">
-                <span id="rondaBigCountdown" class="font-mono text-3xl font-black text-[#fbbf24] tracking-tight">30:00</span>
-                <span class="text-[11px] text-slate-400 font-semibold">/ 30 min</span>
-              </div>
-            </div>
-
-            <!-- Total rounds today badge -->
-            <div class="text-right">
-              <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Total Equipe</span>
-              <div class="flex items-center justify-end gap-1.5 mt-0.5">
-                <span id="rondaBigCount" class="text-2xl font-black text-[#22c55e]">0</span>
-                <span class="text-xs text-slate-400 font-medium">rondas</span>
-              </div>
-            </div>
-          </div>
-
-          <!-- Round cycle progress bar (0 to 30 mins) -->
-          <div class="space-y-1">
-            <div class="flex justify-between text-[10px] font-semibold text-slate-400">
-              <span>Início do ciclo</span>
-              <span id="rondaProgressPct">100% de tempo</span>
-            </div>
-            <div class="w-full bg-[#181818] rounded-full h-2 overflow-hidden p-0.5 border border-[#2a2a2a]">
-              <div id="rondaCycleBar" class="bg-gradient-to-r from-[#22c55e] via-[#fbbf24] to-[#f59e0b] h-full rounded-full transition-all duration-1000" style="width: 100%"></div>
-            </div>
-          </div>
-
-          <!-- Last round audit info -->
-          <div class="flex items-center justify-between text-[11px] text-slate-400 pt-0.5 border-t border-[#2a2a2a]">
-            <span>Última ronda da equipe:</span>
-            <span id="rondaLastCheckedLabel" class="font-semibold text-slate-300">Nenhuma ainda hoje</span>
-          </div>
-
-          <!-- Primary Click Button -->
-          <button id="btnMainWorkdeskRound" onclick="triggerQuickWorkDeskRound()" class="w-full py-3 px-4 rounded-lg btn-accent text-xs sm:text-sm font-bold flex items-center justify-center gap-2 active:scale-[0.98]">
-            <i id="btnMainWorkdeskIcon" class="ti ti-rotate-clockwise text-base"></i>
-            <span id="btnMainWorkdeskText">VALIDAR RONDA DO WORKDESK (EQUIPE)</span>
-            <kbd id="btnMainWorkdeskKbd" class="text-[10px] bg-black/25 px-1.5 py-0.5 rounded text-slate-900 font-mono ml-1 font-bold">R</kbd>
-          </button>
-          <div id="rondaActiveNotice" class="hidden text-center text-[11px] text-amber-300 bg-amber-500/10 border border-amber-500/20 rounded-md py-1.5 px-3 flex items-center justify-center gap-1.5">
-            <i class="ti ti-loader-2 animate-spin text-xs text-amber-400"></i>
-            <span id="rondaActiveNoticeText">Ronda ativa em andamento. Toda a equipe deve executar as tarefas dessa ronda.</span>
-          </div>
+        <div class="text-xs text-slate-400 font-medium">
+          <span id="rondaBigCount" class="text-xl font-black text-[#22c55e]">0</span> rondas da equipe
         </div>
+      </div>
+
+      <div class="space-y-1">
+        <div class="w-full bg-[#181818] rounded-full h-2 overflow-hidden p-0.5 border border-[#2a2a2a]">
+          <div id="rondaCycleBar" class="bg-gradient-to-r from-[#22c55e] via-[#fbbf24] to-[#f59e0b] h-full rounded-full transition-all duration-1000" style="width: 100%"></div>
+        </div>
+        <div class="flex justify-between gap-2 text-[11px] text-slate-400">
+          <span>Última: <span id="rondaLastCheckedLabel" class="font-semibold text-slate-300">Nenhuma ainda hoje</span></span>
+          <span id="rondaProgressPct" class="shrink-0">100% de tempo</span>
+        </div>
+      </div>
+
+      <button id="btnMainWorkdeskRound" onclick="triggerQuickWorkDeskRound()" class="mt-auto w-full py-3 px-4 rounded-lg btn-accent text-xs sm:text-sm font-bold flex items-center justify-center gap-2 active:scale-[0.98]">
+        <i id="btnMainWorkdeskIcon" class="ti ti-rotate-clockwise text-base"></i>
+        <span id="btnMainWorkdeskText">VALIDAR RONDA DO WORKDESK (EQUIPE)</span>
+        <kbd id="btnMainWorkdeskKbd" class="text-[10px] bg-black/25 px-1.5 py-0.5 rounded text-slate-900 font-mono ml-1 font-bold">R</kbd>
+      </button>
+      <div id="rondaActiveNotice" class="hidden text-center text-[11px] text-amber-300 bg-amber-500/10 border border-amber-500/20 rounded-md py-1.5 px-3 flex items-center justify-center gap-1.5">
+        <i class="ti ti-loader-2 animate-spin text-xs text-amber-400"></i>
+        <span id="rondaActiveNoticeText">Ronda ativa em andamento. Toda a equipe deve executar as tarefas dessa ronda.</span>
       </div>
     </section>
 
-    <!-- HERO HUD (Head-Up Display): Real-Time Focus -->
-    <section class="system-card p-5 sm:p-6 shadow-2xl relative overflow-hidden">
-      <div class="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-        <!-- Left 7 Cols: Current/Next Critical Action -->
-        <div class="lg:col-span-7 flex flex-col justify-between space-y-4">
+    <!-- Atividade do momento + progresso do dia -->
+    <section class="lg:col-span-7 system-card p-4 sm:p-5 shadow-xl flex flex-col gap-3">
+      <div class="flex items-center justify-between gap-2 flex-wrap">
+        <h2 class="text-sm sm:text-base font-bold text-white flex items-center gap-2">
+          <i class="ti ti-crosshair text-[#fbbf24]"></i>
+          <span>Atividade do momento</span>
+        </h2>
+        <span id="hudDateLabel" class="text-xs font-medium text-slate-400">Hoje</span>
+      </div>
+
+      <div id="hudCurrentTaskContainer">
+        <div class="flex items-start gap-3.5 p-3.5 rounded-xl bg-[#252525] border border-[#2a2a2a]">
+          <div id="hudTaskIcon" class="p-2.5 rounded-lg bg-[#fbbf24]/10 text-[#fbbf24] text-lg flex items-center justify-center">
+            <i class="ti ti-bolt"></i>
+          </div>
           <div>
-            <div class="flex items-center gap-2 flex-wrap mb-2">
-              <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-[#fbbf24]/15 text-[#fbbf24] border border-[#fbbf24]/30">
-                Guia de Execução em Tempo Real
-              </span>
-              <span id="hudDateLabel" class="text-xs font-medium text-slate-400">
-                Hoje
-              </span>
-            </div>
-
-            <span class="text-xs font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
-              <i class="ti ti-crosshair text-[#fbbf24]"></i>
-              <span>Atividade do Momento / Próximo Ponto Crítico:</span>
-            </span>
-
-            <!-- Highlighted Task Display -->
-            <div id="hudCurrentTaskContainer" class="mt-2">
-              <div class="flex items-start gap-3.5 p-3.5 rounded-xl bg-[#252525] border border-[#2a2a2a]">
-                <div id="hudTaskIcon" class="p-2.5 rounded-lg bg-[#fbbf24]/10 text-[#fbbf24] text-lg flex items-center justify-center">
-                  <i class="ti ti-bolt"></i>
-                </div>
-                <div>
-                  <h3 id="hudTaskTitle" class="text-base sm:text-lg font-bold text-white leading-tight">
-                    Carregando atividade...
-                  </h3>
-                  <p id="hudTaskSub" class="text-xs text-slate-400 mt-1">
-                    Analisando horários e agenda...
-                  </p>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- HUD Action Buttons -->
-          <div class="flex items-center gap-3 pt-1 flex-wrap">
-            <button id="hudCompleteBtn" onclick="completeHudCurrentTask()" class="px-4 py-2.5 rounded-lg btn-accent text-xs font-bold flex items-center gap-2">
-              <i class="ti ti-check"></i>
-              <span>Validar Esta Atividade Agora</span>
-            </button>
-            <button onclick="jumpToCurrentActivity()" class="px-3.5 py-2.5 rounded-lg btn-outline text-xs font-bold flex items-center gap-1.5">
-              <span>Localizar na Trilha</span>
-              <i class="ti ti-arrow-down"></i>
-            </button>
-            <button onclick="sendDiscordTaskAlert(activeHudTaskId)" title="Disparar lembrete no Discord para o responsável da tarefa ativa" class="px-3.5 py-2.5 rounded-lg btn-outline text-xs font-bold text-[#5865F2] hover:bg-[#5865F2]/10 border-[#5865F2]/40 hover:border-[#5865F2] transition flex items-center gap-1.5 active:scale-95">
-              <i class="ti ti-brand-discord text-base"></i>
-              <span>Discord</span>
-            </button>
-            <button onclick="sendWhatsAppTaskAlert(activeHudTaskId)" title="Disparar lembrete no WhatsApp para a tarefa ativa" class="px-3.5 py-2.5 rounded-lg btn-outline text-xs font-bold text-[#25D366] hover:bg-[#25D366]/10 border-[#25D366]/40 hover:border-[#25D366] transition flex items-center gap-1.5 active:scale-95">
-              <i class="ti ti-brand-whatsapp text-base"></i>
-              <span>WhatsApp</span>
-            </button>
-            <span id="hudNextPreview" class="text-[11px] text-slate-400 italic"></span>
-          </div>
-        </div>
-
-        <!-- Right 5 Cols: Shift Progress & Operation Health Gauge -->
-        <div class="lg:col-span-5 bg-[#252525] rounded-xl p-4 sm:p-5 border border-[#2a2a2a] flex flex-col justify-between">
-          <div class="flex items-center justify-between mb-3">
-            <div>
-              <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Aderência da Trilha</span>
-              <div class="flex items-baseline gap-2 mt-0.5">
-                <span id="hudCompletionRate" class="text-2xl font-black text-white">0%</span>
-                <span id="hudTaskCountFraction" class="text-xs font-semibold text-slate-400">0 / 0 feitos</span>
-              </div>
-            </div>
-
-            <!-- Health Score Thermometer -->
-            <div class="text-right">
-              <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Saúde Geral</span>
-              <div class="flex items-center justify-end gap-1.5 mt-0.5">
-                <span id="hudHealthScoreBadge" class="text-2xl font-black text-[#22c55e]">100%</span>
-              </div>
-            </div>
-          </div>
-
-          <!-- Day Timeline Progress Bar (07:45 to 21:00) -->
-          <div class="space-y-1.5">
-            <div class="flex justify-between text-[10px] font-semibold text-slate-400">
-              <span>Abertura (08:00)</span>
-              <span>Encerramento (21:00)</span>
-            </div>
-            <div class="w-full bg-[#181818] rounded-full h-2.5 overflow-hidden p-0.5 border border-[#2a2a2a]">
-              <div id="hudShiftProgressBar" class="bg-gradient-to-r from-[#fbbf24] via-[#f59e0b] to-[#22c55e] h-full rounded-full transition-all duration-700" style="width: 0%"></div>
-            </div>
-          </div>
-
-          <!-- Bottom micro status info -->
-          <div class="mt-4 pt-3 border-t border-[#2a2a2a] flex items-center justify-between text-xs text-slate-400">
-            <span id="hudPendingCount" class="flex items-center gap-1.5">
-              <span class="w-2 h-2 rounded-full bg-[#fbbf24]"></span>
-              <span>0 atividades restantes</span>
-            </span>
-            <span id="hudWorkdeskRoundsCount" class="flex items-center gap-1.5 text-[#fbbf24] font-medium">
-              <span>0 rondas 30m</span>
-            </span>
+            <h3 id="hudTaskTitle" class="text-base font-bold text-white leading-tight">Carregando atividade...</h3>
+            <p id="hudTaskSub" class="text-xs text-slate-400 mt-1">Analisando horários e agenda...</p>
           </div>
         </div>
       </div>
-    </section>
 
-    <!-- Quick Stats Cards Row (Supervisores: Bruno, Maurício, José Carlos, Plantão) -->
-    <section class="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
-      <div class="system-card system-card-hover p-4">
-        <div class="flex items-center justify-between">
-          <span class="text-xs font-bold text-slate-300">Bruno</span>
-          <span class="w-2.5 h-2.5 rounded-full bg-[#4f46e5]"></span>
+      <div class="flex items-center gap-2 flex-wrap">
+        <button id="hudCompleteBtn" onclick="completeHudCurrentTask()" class="px-4 py-2 rounded-lg btn-accent text-xs font-bold flex items-center gap-2">
+          <i class="ti ti-check"></i>
+          <span>Validar Esta Atividade Agora</span>
+        </button>
+        <button onclick="jumpToCurrentActivity()" class="px-3 py-2 rounded-lg btn-outline text-xs font-bold flex items-center gap-1.5">
+          <span>Localizar na Trilha</span>
+          <i class="ti ti-arrow-down"></i>
+        </button>
+        <button onclick="sendDiscordTaskAlert(activeHudTaskId)" title="Disparar lembrete no Discord para o responsável da tarefa ativa" aria-label="Lembrete no Discord" class="px-3 py-2 rounded-lg btn-outline text-[#5865F2] border-[#5865F2]/40 hover:border-[#5865F2] transition active:scale-95">
+          <i class="ti ti-brand-discord text-base"></i>
+        </button>
+        <button onclick="sendWhatsAppTaskAlert(activeHudTaskId)" title="Disparar lembrete no WhatsApp para a tarefa ativa" aria-label="Lembrete no WhatsApp" class="px-3 py-2 rounded-lg btn-outline text-[#25D366] border-[#25D366]/40 hover:border-[#25D366] transition active:scale-95">
+          <i class="ti ti-brand-whatsapp text-base"></i>
+        </button>
+        <span id="hudNextPreview" class="text-[11px] text-slate-400 italic"></span>
+      </div>
+
+      <div class="mt-auto pt-3 border-t border-[#2a2a2a] space-y-1.5">
+        <div class="flex items-center justify-between gap-3 flex-wrap text-xs text-slate-400">
+          <span title="Aderência da trilha">Trilha <span id="hudCompletionRate" class="text-sm font-black text-white">0%</span> <span id="hudTaskCountFraction">0 / 0 feitos</span></span>
+          <span id="hudPendingCount" class="flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-[#fbbf24]"></span>
+            <span>0 atividades restantes</span>
+          </span>
+          <span id="hudWorkdeskRoundsCount" class="flex items-center gap-1.5 text-[#fbbf24] font-medium"><span>0 rondas 30m</span></span>
+          <span>Saúde geral <span id="hudHealthScoreBadge" class="text-sm font-black text-[#22c55e]">100%</span></span>
         </div>
-        <div class="mt-2 flex items-baseline gap-2">
-          <span id="stat-Bruno-score" class="text-xl font-black text-white">0%</span>
-          <span id="stat-Bruno-count" class="text-[11px] text-slate-400">0/0</span>
+        <div class="w-full bg-[#181818] rounded-full h-2 overflow-hidden p-0.5 border border-[#2a2a2a]" title="Progresso do dia, da abertura (08:00) ao encerramento (21:00)">
+          <div id="hudShiftProgressBar" class="bg-gradient-to-r from-[#fbbf24] via-[#f59e0b] to-[#22c55e] h-full rounded-full transition-all duration-700" style="width: 0%"></div>
         </div>
-        <div class="w-full bg-[#252525] h-1.5 rounded-full mt-2 overflow-hidden border border-[#2a2a2a]">
+      </div>
+    </section>
+    </div>
+
+    <!-- Progresso por gestor -->
+    <section class="system-card px-4 py-3 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-x-8 gap-y-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <span class="w-2 h-2 rounded-full shrink-0 bg-[#4f46e5]"></span>
+        <span class="text-xs font-bold text-slate-300 truncate">Bruno</span>
+        <div class="flex-1 min-w-[40px] bg-[#252525] h-1.5 rounded-full overflow-hidden">
           <div id="stat-Bruno-bar" class="bg-[#4f46e5] h-full rounded-full transition-all duration-500" style="width: 0%"></div>
         </div>
+        <span id="stat-Bruno-score" class="text-xs font-black text-white">0%</span>
+        <span id="stat-Bruno-count" class="text-[11px] text-slate-400">0/0</span>
       </div>
-
-      <div class="system-card system-card-hover p-4">
-        <div class="flex items-center justify-between">
-          <span class="text-xs font-bold text-slate-300">Maurício</span>
-          <span class="w-2.5 h-2.5 rounded-full bg-[#fbbf24]"></span>
-        </div>
-        <div class="mt-2 flex items-baseline gap-2">
-          <span id="stat-Maurício-score" class="text-xl font-black text-white">0%</span>
-          <span id="stat-Maurício-count" class="text-[11px] text-slate-400">0/0</span>
-        </div>
-        <div class="w-full bg-[#252525] h-1.5 rounded-full mt-2 overflow-hidden border border-[#2a2a2a]">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <span class="w-2 h-2 rounded-full shrink-0 bg-[#fbbf24]"></span>
+        <span class="text-xs font-bold text-slate-300 truncate">Maurício</span>
+        <div class="flex-1 min-w-[40px] bg-[#252525] h-1.5 rounded-full overflow-hidden">
           <div id="stat-Maurício-bar" class="bg-[#fbbf24] h-full rounded-full transition-all duration-500" style="width: 0%"></div>
         </div>
+        <span id="stat-Maurício-score" class="text-xs font-black text-white">0%</span>
+        <span id="stat-Maurício-count" class="text-[11px] text-slate-400">0/0</span>
       </div>
-
-      <div class="system-card system-card-hover p-4">
-        <div class="flex items-center justify-between">
-          <span class="text-xs font-bold text-slate-300">José Carlos</span>
-          <span class="w-2.5 h-2.5 rounded-full bg-[#22c55e]"></span>
-        </div>
-        <div class="mt-2 flex items-baseline gap-2">
-          <span id="stat-José Carlos-score" class="text-xl font-black text-white">0%</span>
-          <span id="stat-José Carlos-count" class="text-[11px] text-slate-400">0/0</span>
-        </div>
-        <div class="w-full bg-[#252525] h-1.5 rounded-full mt-2 overflow-hidden border border-[#2a2a2a]">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <span class="w-2 h-2 rounded-full shrink-0 bg-[#22c55e]"></span>
+        <span class="text-xs font-bold text-slate-300 truncate">José Carlos</span>
+        <div class="flex-1 min-w-[40px] bg-[#252525] h-1.5 rounded-full overflow-hidden">
           <div id="stat-José Carlos-bar" class="bg-[#22c55e] h-full rounded-full transition-all duration-500" style="width: 0%"></div>
         </div>
+        <span id="stat-José Carlos-score" class="text-xs font-black text-white">0%</span>
+        <span id="stat-José Carlos-count" class="text-[11px] text-slate-400">0/0</span>
       </div>
-
-      <div class="system-card system-card-hover p-4">
-        <div class="flex items-center justify-between">
-          <span class="text-xs font-bold text-slate-300">Plantão / Noturno</span>
-          <span class="w-2.5 h-2.5 rounded-full bg-[#ef4444]"></span>
-        </div>
-        <div class="mt-2 flex items-baseline gap-2">
-          <span id="stat-Plantão-score" class="text-xl font-black text-white">0%</span>
-          <span id="stat-Plantão-count" class="text-[11px] text-slate-400">0/0</span>
-        </div>
-        <div class="w-full bg-[#252525] h-1.5 rounded-full mt-2 overflow-hidden border border-[#2a2a2a]">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <span class="w-2 h-2 rounded-full shrink-0 bg-[#ef4444]"></span>
+        <span class="text-xs font-bold text-slate-300 truncate">Plantão</span>
+        <div class="flex-1 min-w-[40px] bg-[#252525] h-1.5 rounded-full overflow-hidden">
           <div id="stat-Plantão-bar" class="bg-[#ef4444] h-full rounded-full transition-all duration-500" style="width: 0%"></div>
         </div>
+        <span id="stat-Plantão-score" class="text-xs font-black text-white">0%</span>
+        <span id="stat-Plantão-count" class="text-[11px] text-slate-400">0/0</span>
       </div>
     </section>
 
     <!-- Feature 5: LUNCH TIMELINE RULER: Régua Visual de Janelas de Almoço DA EQUIPE (7 Horários) + Controle de Retorno (+15 min) -->
-    <section class="system-card p-5 sm:p-6 space-y-4 shadow-xl relative overflow-hidden">
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#2a2a2a]">
+    <section class="system-card p-4 sm:p-5 space-y-4 shadow-xl relative overflow-hidden">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div class="flex items-center gap-3">
           <div class="w-9 h-9 rounded-lg bg-[#fbbf24]/10 text-[#fbbf24] flex items-center justify-center text-lg border border-[#fbbf24]/30 shrink-0">
             <i class="ti ti-clock-pause"></i>
           </div>
           <div>
             <div class="flex items-center gap-2">
-              <h3 class="text-base font-bold text-white tracking-tight">Régua de Janelas de Almoço da Equipe (11:00 às 17:30)</h3>
+              <h3 class="text-base font-bold text-white tracking-tight">Almoços da equipe (11:00 às 17:30)</h3>
               <span id="lunchRulerCounterBadge" class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#fbbf24]/15 text-[#fbbf24] border border-[#fbbf24]/30">
                 0 / 7 checados
               </span>
             </div>
-            <p class="text-xs text-slate-400 mt-0.5">
-              Acompanhamento contínuo dos 7 horários escalonados de saída para almoço com controle de retorno pontual.
-            </p>
           </div>
         </div>
 
@@ -1803,20 +1700,22 @@
             <span id="escalaDiariaStatusText">Carregando escala_diaria...</span>
           </div>
 
-          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#252525] border border-[#2a2a2a] text-[11px] font-semibold text-slate-300">
-            <i class="ti ti-users text-[#fbbf24]"></i>
-            <span>Operadores Reais Escalados</span>
-          </span>
+        <button type="button" id="lunchRulerToggle" onclick="toggleLunchRuler()" aria-expanded="false" aria-controls="lunchRulerBody" class="btn-outline px-2.5 py-1 text-[11px] font-bold flex items-center gap-1.5">
+          <i id="lunchRulerToggleIcon" class="ti ti-chevron-down"></i>
+          <span id="lunchRulerToggleText">Mostrar</span>
+        </button>
         </div>
       </div>
 
-      <!-- Feature 3: Live Escala Diária Team Availability Pills (Home, Férias, Folga) -->
+      <div id="lunchRulerBody" class="hidden space-y-4 pt-3 border-t border-[#2a2a2a]">
+    <!-- Feature 3: Live Escala Diária Team Availability Pills (Home, Férias, Folga) -->
       <div id="escalaTeamAvailabilityPills" class="flex items-center gap-2 flex-wrap text-[11px] text-slate-400 pb-1"></div>
 
       <!-- Horizontal Cards Grid (7 team lunch windows) -->
-      <div id="lunchRulerContainer" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-7 gap-3 xl:gap-3.5">
+      <div id="lunchRulerContainer" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 min-[1600px]:grid-cols-7 gap-3 xl:gap-3.5">
         <!-- Injected dynamically by renderLunchRuler() -->
       </div>
+    </div>
     </section>
 
     <!-- MAIN TIMELINE SECTION: "Trilha Diária Guiada" (das 07:45 às 21:00) -->
@@ -4555,7 +4454,7 @@
 
         return `
           <button onclick="selectInitialOperator('${displayName.replace(/'/g, "\\'")}')" class="group p-3.5 rounded-xl bg-[#252525] hover:bg-[#2e2e2e] border border-[#2a2a2a] hover:border-[#fbbf24] text-left flex items-center justify-between transition-all duration-200 active:scale-[0.98]">
-            <div class="flex items-center gap-3">
+            <div class="flex items-center gap-3 min-w-0">
               ${user.foto_url ? `
                 <img src="${user.foto_url}" alt="${displayName}" class="w-10 h-10 rounded-lg object-cover border border-[#2a2a2a] group-hover:border-[#fbbf24] transition shrink-0" />
               ` : `
@@ -4563,12 +4462,12 @@
                   ${initials}
                 </div>
               `}
-              <div class="overflow-hidden">
+              <div class="min-w-0">
                 <div class="font-bold text-sm text-white group-hover:text-[#fbbf24] transition flex items-center gap-2">
                   <span class="truncate">${displayName}</span>
                   <span class="text-[9px] uppercase px-1.5 py-0.2 rounded bg-[#fbbf24]/15 text-[#fbbf24] font-black border border-[#fbbf24]/30 shrink-0">ADMIN</span>
                 </div>
-                <div class="text-[11px] text-slate-400 truncate mt-0.5">${subtitle}</div>
+                <div class="text-[11px] text-slate-400 mt-0.5">${subtitle}</div>
               </div>
             </div>
             <i class="ti ti-chevron-right text-slate-500 group-hover:text-[#fbbf24] transition shrink-0 ml-2"></i>
@@ -5793,7 +5692,7 @@
             const badge = document.getElementById('realtimeBadge');
             if (badge) {
               badge.className = 'flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-[#1c1c1c] text-emerald-400 border border-emerald-500/30 transition shadow-xs';
-              badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span><span class="hidden md:inline">Tempo Real Ativo</span>';
+              badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span><span class="hidden 2xl:inline">Tempo Real Ativo</span>';
             }
           }
         });
@@ -8107,6 +8006,25 @@ END \$\$;
     }
 
     // Render lunch ruler (7 team windows with +15m delay support & escala_diaria operators)
+    let lunchRulerUserChoice = null;
+
+    function setLunchRulerOpen(open) {
+      const body = document.getElementById('lunchRulerBody');
+      const toggle = document.getElementById('lunchRulerToggle');
+      if (!body || !toggle) return;
+      body.classList.toggle('hidden', !open);
+      toggle.setAttribute('aria-expanded', String(open));
+      document.getElementById('lunchRulerToggleIcon').className = open ? 'ti ti-chevron-up' : 'ti ti-chevron-down';
+      document.getElementById('lunchRulerToggleText').textContent = open ? 'Recolher' : 'Mostrar';
+    }
+
+    function toggleLunchRuler() {
+      const body = document.getElementById('lunchRulerBody');
+      if (!body) return;
+      lunchRulerUserChoice = body.classList.contains('hidden');
+      setLunchRulerOpen(lunchRulerUserChoice);
+    }
+
     function renderLunchRuler() {
       const container = document.getElementById('lunchRulerContainer');
       const counterBadge = document.getElementById('lunchRulerCounterBadge');
@@ -8122,6 +8040,15 @@ END \$\$;
       if (counterBadge) {
         counterBadge.textContent = `${totalDone} / 7 checados`;
       }
+
+      // Abre sozinha quando há estouro, a menos que a pessoa já tenha escolhido abrir ou fechar
+      const overdueCount = isToday && !isWeekend(selectedDate)
+        ? lunchSchedule.filter(item => !state.tasks[item.id]?.completed && currentMins > parseTimeToMinutes(item.time) + (item.duration || 72) + 15).length
+        : 0;
+      if (counterBadge && overdueCount > 0) {
+        counterBadge.textContent += ` • ${overdueCount} em estouro`;
+      }
+      setLunchRulerOpen(lunchRulerUserChoice ?? overdueCount > 0);
 
       container.innerHTML = lunchSchedule.map(item => {
         const isDone = !!state.tasks[item.id]?.completed;
@@ -10325,7 +10252,7 @@ END \$\$;
 
                   <button type="button" onclick="openCanalAttendantsModal('${canal.id}')" title="Adicionar / selecionar atendentes" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-[#fbbf24]/10 hover:bg-[#fbbf24]/20 text-[#fbbf24] border border-[#fbbf24]/30 hover:border-[#fbbf24] transition cursor-pointer">
                     <i class="ti ti-plus text-[10px]"></i>
-                    <span>${responsaveis.length === 0 ? 'Selecionar Atendente' : '+ Atendente'}</span>
+                    <span>${responsaveis.length === 0 ? 'Selecionar Atendente' : 'Atendente'}</span>
                   </button>
                 </div>
               </div>
