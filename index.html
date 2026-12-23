@@ -539,6 +539,11 @@
       right: 0.6rem;
       color: var(--text-muted);
     }
+    /* Perfil que acompanha somente o plantão (Osiel) */
+    body.somente-plantao :is(#moduleTab-routine, #moduleTab-agenda, #moduleTab-smartDashboard, #moduleTab-smartGerador, #moduleTab-all,
+      #workdeskTimerCard, #settingsModalOpenBtn, button[onclick="toggleTvMode(true)"], button[onclick="jumpToCurrentActivity()"]) {
+      display: none !important;
+    }
     .smart-quality-bars {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
@@ -4430,7 +4435,7 @@
       const badge = document.getElementById('adminUsersCountBadge');
       if (!container) return;
 
-      const validAdmins = admins.filter(u => !isTestOrExcludedUser(u));
+      const validAdmins = incluirPerfilPlantao(admins.filter(u => !isTestOrExcludedUser(u)));
 
       if (badge) {
         badge.innerHTML = isFallback
@@ -4465,7 +4470,7 @@
               <div class="min-w-0">
                 <div class="font-bold text-sm text-white group-hover:text-[#fbbf24] transition flex items-center gap-2">
                   <span class="truncate">${displayName}</span>
-                  <span class="text-[9px] uppercase px-1.5 py-0.2 rounded bg-[#fbbf24]/15 text-[#fbbf24] font-black border border-[#fbbf24]/30 shrink-0">ADMIN</span>
+                  <span class="text-[9px] uppercase px-1.5 py-0.2 rounded bg-[#fbbf24]/15 text-[#fbbf24] font-black border border-[#fbbf24]/30 shrink-0">${user.role === 'plantao' ? 'PLANTÃO' : 'ADMIN'}</span>
                 </div>
                 <div class="text-[11px] text-slate-400 mt-0.5">${subtitle}</div>
               </div>
@@ -4480,8 +4485,7 @@
       const select = document.getElementById('operatorSelect');
       if (!select) return;
       const current = activeOperator;
-      select.innerHTML = admins
-        .filter(u => !isTestOrExcludedUser(u))
+      select.innerHTML = incluirPerfilPlantao(admins.filter(u => !isTestOrExcludedUser(u)))
         .map(u => {
           const name = u.nome || u.username || u.email?.split('@')[0] || 'Admin';
           return `<option value="${name}" class="bg-[#1c1c1c] text-white" ${name === current ? 'selected' : ''}>${name}</option>`;
@@ -5007,6 +5011,31 @@
       }
     }
 
+    function isSomentePlantao() {
+      return normalizeName(activeOperator) === 'osiel';
+    }
+
+    // Ajusta a tela ao perfil selecionado. É uma organização de tela, não um controle de acesso.
+    function aplicarPerfilOperador() {
+      const restrito = isSomentePlantao();
+      const estavaRestrito = document.body.classList.contains('somente-plantao');
+      document.body.classList.toggle('somente-plantao', restrito);
+      if (restrito) {
+        currentMainView = 'plantao';
+        toggleTvMode(false);
+      } else if (estavaRestrito) {
+        currentMainView = localStorage.getItem('rotina_active_module_view') || 'routine';
+      }
+      updateModuleNavigationUI();
+      renderApp();
+    }
+
+    function incluirPerfilPlantao(admins) {
+      return admins.some(u => normalizeName(u.nome || u.username || '') === 'osiel')
+        ? admins
+        : [...admins, { nome: 'Osiel', role: 'plantao', desc: 'Acompanhamento do Plantão' }];
+    }
+
     function changeActiveOperator(val) {
       if (normalizeName(val) === 'jose carlos') val = 'José Carlos';
       if (normalizeName(val) === 'mauricio') val = 'Maurício';
@@ -5016,6 +5045,7 @@
       if (select) select.value = val;
       const display = document.getElementById('sensoAuthorDisplay');
       if (display) display.textContent = val;
+      aplicarPerfilOperador();
       showToast(`Gestor ativo alterado para ${val}`);
     }
 
@@ -5030,7 +5060,8 @@
       if (display) display.textContent = op;
       const modal = document.getElementById('operatorSelectModal');
       if (modal) modal.classList.add('hidden');
-      showToast(`Bem-vindo, ${op}! Visualizando lançamentos de toda a equipe.`);
+      aplicarPerfilOperador();
+      showToast(isSomentePlantao() ? `Bem-vindo, ${op}! Exibindo o Acompanhamento do Plantão.` : `Bem-vindo, ${op}! Visualizando lançamentos de toda a equipe.`);
     }
 
     function onDateSwitched(newDate) {
@@ -5811,7 +5842,7 @@
         if (savedOp) {
           if (normalizeName(savedOp) === 'jose carlos' || normalizeName(savedOp) === 'plantao') savedOp = 'José Carlos';
           if (normalizeName(savedOp) === 'mauricio') savedOp = 'Maurício';
-          if (['Bruno', 'Maurício', 'José Carlos'].includes(savedOp)) {
+          if (['Bruno', 'Maurício', 'José Carlos', 'Osiel'].includes(savedOp)) {
             activeOperator = savedOp;
             const select = document.getElementById('operatorSelect');
             if (select) select.value = savedOp;
@@ -6376,7 +6407,7 @@ END \$\$;
     }
 
     function speakAlert(message) {
-      if (!voiceAlertsEnabled || !('speechSynthesis' in window)) return;
+      if (isSomentePlantao() || !voiceAlertsEnabled || !('speechSynthesis' in window)) return;
       try {
         window.speechSynthesis.cancel();
         const utterance = new SpeechSynthesisUtterance(message);
@@ -9377,7 +9408,7 @@ END \$\$;
     }
 
     function sendDesktopNotification(title, body) {
-      if ("Notification" in window && Notification.permission === 'granted') {
+      if (!isSomentePlantao() && "Notification" in window && Notification.permission === 'granted') {
         try {
           new Notification(title, {
             body: body,
@@ -10052,10 +10083,14 @@ END \$\$;
 
     function switchMainView(viewName) {
       if (!['routine', 'plantao', 'agenda', 'smartDashboard', 'smartGerador', 'all'].includes(viewName)) viewName = 'routine';
+      if (isSomentePlantao()) {
+        viewName = 'plantao';
+      } else {
+        try {
+          localStorage.setItem('rotina_active_module_view', viewName);
+        } catch(e) {}
+      }
       currentMainView = viewName;
-      try {
-        localStorage.setItem('rotina_active_module_view', viewName);
-      } catch(e) {}
       updateModuleNavigationUI();
       renderApp();
     }
@@ -13094,6 +13129,7 @@ END \$\$;
     // Keyboard shortcuts
     window.addEventListener('keydown', (e) => {
       if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA') return;
+      if (isSomentePlantao() && !['2', 'p', 'P', 'Escape'].includes(e.key)) return;
       if (e.key === '1') switchMainView('routine');
       if (e.key === '2') switchMainView('plantao');
       if (e.key === '3') switchMainView('agenda');
@@ -13169,7 +13205,7 @@ END \$\$;
         ];
       }
 
-      renderApp();
+      aplicarPerfilOperador();
 
       // 2. Inicializa o cliente Supabase e conecta à nuvem
       initSupabase();
