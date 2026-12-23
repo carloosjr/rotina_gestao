@@ -1386,9 +1386,44 @@
     /* janelas */
     body > .fixed.inset-0 > div { border-radius: 18px; border-color: var(--line-strong); box-shadow: 0 24px 64px rgba(0,0,0,0.55); }
     @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+    /* ======== Tela resumida do plantão (Osiel) ======== */
+    body.somente-plantao { padding-left: 0; }
+    body.somente-plantao :is(.app-sidebar, #appToolbar, #voiceAlertBtn, #realtimeBadge, #notifPermBtn, #plantaoHealthScoreBadge, #plantaoHealthScoreBadge + span) { display: none !important; }
+    body.somente-plantao :is(.navbar > div:last-child) { margin-left: auto; }
+    body.somente-plantao main { max-width: 1040px !important; padding-top: 0.75rem !important; }
+    body.somente-plantao #plantaoAcompanhamentoSection { padding: 1rem; }
+    body.somente-plantao #plantaoAcompanhamentoSection > * + * { margin-top: 0.875rem; }
+    body.somente-plantao #plantaoAcompanhamentoSection > .relative.z-10 { justify-content: flex-end; padding-bottom: 0.75rem; }
+    body.somente-plantao #plantaoAcompanhamentoSection button.btn-accent[onclick="openPlantaoHandoverModal()"] { display: flex !important; }
+    body.somente-plantao #plantaoCanaisGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; }
+    body.somente-plantao #plantaoCanaisGrid > div { padding: 0.75rem; min-height: 0; }
+    body.somente-plantao #plantaoCanaisGrid p.italic, body.somente-plantao #plantaoCanaisGrid .italic { display: none; }
+    @media (max-width: 640px) {
+      body.somente-plantao #plantaoCanaisGrid { grid-template-columns: 1fr; }
+    }
   </style>
 </head>
 <body class="min-h-screen text-slate-100 flex flex-col bg-[#0f1117]">
+
+  <!-- Login (conta do Service Desk Chat) -->
+  <div id="loginOverlay" class="hidden fixed inset-0 bg-[#0b0d12] flex items-center justify-center p-4" style="z-index: 200">
+    <form onsubmit="entrar(event)" class="system-card w-full max-w-sm p-6 space-y-4">
+      <div class="text-center space-y-1">
+        <img src="logo.png" alt="" class="w-14 h-14 mx-auto rounded-xl" />
+        <h2 class="text-lg font-bold text-white">Gestão Operacional</h2>
+        <p class="text-xs text-slate-400">Entre com sua conta do Service Desk Chat</p>
+      </div>
+      <label class="block space-y-1 text-xs text-slate-300">E-mail
+        <input id="loginEmail" type="email" autocomplete="username" required class="system-input w-full px-3 py-2 text-sm text-white" />
+      </label>
+      <label class="block space-y-1 text-xs text-slate-300">Senha
+        <input id="loginSenha" type="password" autocomplete="current-password" required class="system-input w-full px-3 py-2 text-sm text-white" />
+      </label>
+      <p id="loginErro" role="alert" class="hidden text-xs text-rose-400"></p>
+      <button id="loginBtn" type="submit" class="btn-accent w-full py-2.5 text-sm">Entrar</button>
+    </form>
+  </div>
 
   <!-- Menu lateral -->
   <aside class="app-sidebar" aria-label="Menu principal">
@@ -1510,6 +1545,10 @@
       <button id="notifPermBtn" onclick="requestBrowserNotificationPermission()" title="Ativar alertas desktop para a ronda de 30m" class="hidden md:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-[#171a23] hover:bg-[#1f2330] text-slate-300 border border-[#262b38] hover:border-[#fbbf24]/50 transition">
         <i id="notifPermIcon" class="ti ti-bell text-[#fbbf24]"></i>
         <span id="notifPermText" class="hidden 2xl:inline">Alertas Desktop</span>
+      </button>
+
+      <button type="button" onclick="sair()" title="Sair da conta" aria-label="Sair da conta" class="btn-outline px-2.5 py-1.5 text-xs">
+        <i class="ti ti-logout"></i>
       </button>
 
       <!-- TV Mode Button -->
@@ -3377,7 +3416,7 @@
   </div>
 
   <!-- INITIAL OPERATOR SELECTION MODAL (Design do Login Card do sistema_chat) -->
-  <div id="operatorSelectModal" class="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
+  <div id="operatorSelectModal" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
     <div class="bg-[#171a23] border border-[#262b38] rounded-2xl max-w-md w-full p-7 sm:p-8 shadow-2xl space-y-6 text-center relative overflow-hidden">
       <div class="relative z-10 space-y-3">
         <div class="w-16 h-16 mx-auto rounded-xl bg-[#0b0d12] border border-[#262b38] p-2 flex items-center justify-center shadow-lg">
@@ -5132,8 +5171,172 @@
       }
     }
 
+    let operadorConta = null;
+
+    function nomeOperador(nome) {
+      const n = normalizeName(nome || '');
+      if (n.includes('osiel')) return 'Osiel';
+      if (n === 'jose carlos') return 'José Carlos';
+      if (n === 'mauricio') return 'Maurício';
+      return nome || 'Gestor';
+    }
+
     function isSomentePlantao() {
-      return normalizeName(activeOperator) === 'osiel';
+      return operadorConta === 'Osiel' || normalizeName(activeOperator) === 'osiel';
+    }
+
+    // ---------- LOGIN ----------
+    function mostrarLogin(mensagem) {
+      document.getElementById('loginOverlay').classList.remove('hidden');
+      const erro = document.getElementById('loginErro');
+      erro.textContent = mensagem || '';
+      erro.classList.toggle('hidden', !mensagem);
+    }
+
+    async function entrar(event) {
+      event.preventDefault();
+      if (!supabaseClient) return mostrarLogin('Sem conexão com o banco. Recarregue a página.');
+      const btn = document.getElementById('loginBtn');
+      btn.disabled = true;
+      const { error } = await supabaseClient.auth.signInWithPassword({
+        email: document.getElementById('loginEmail').value.trim(),
+        password: document.getElementById('loginSenha').value
+      });
+      btn.disabled = false;
+      if (error) return mostrarLogin('Não foi possível entrar. Confira e-mail e senha.');
+      location.reload();
+    }
+
+    async function sair() {
+      if (supabaseClient) await supabaseClient.auth.signOut();
+      localStorage.removeItem('rotina_active_operator_v1');
+      location.reload();
+    }
+
+    // Retorna true quando há um administrador logado
+    async function iniciarSessao() {
+      const { data: { session } } = await supabaseClient.auth.getSession();
+      if (!session) {
+        mostrarLogin();
+        return false;
+      }
+      const { data: perfil, error } = await supabaseClient.from('profiles').select('nome, role').eq('id', session.user.id).maybeSingle();
+      if (error) {
+        mostrarLogin('Não foi possível conferir seu perfil. Recarregue a página.');
+        return false;
+      }
+      if (perfil?.role !== 'admin') {
+        await supabaseClient.auth.signOut();
+        mostrarLogin('Sua conta não tem acesso a este painel.');
+        return false;
+      }
+
+      operadorConta = nomeOperador(perfil.nome);
+      const nomes = ['Bruno', 'Maurício', 'José Carlos', 'Osiel'];
+      if (!nomes.includes(operadorConta)) nomes.push(operadorConta);
+      const select = document.getElementById('operatorSelect');
+      select.replaceChildren(...nomes.map(n => new Option(n, n)));
+      document.getElementById('operatorSelectModal').classList.add('hidden');
+      changeActiveOperator(operadorConta);
+      select.disabled = operadorConta === 'Osiel';
+      return true;
+    }
+
+    // ---------- ENVIO DO QUE FICOU SÓ NO NAVEGADOR ----------
+    // Junta com o que já está na nuvem: nada é apagado e, em conflito, vale a nuvem.
+    async function enviarLancamentosLocais() {
+      const unir = (nuvem, local) => {
+        const lista = Array.isArray(nuvem) ? [...nuvem] : [];
+        const ids = new Set(lista.map(i => String(i.id)));
+        (Array.isArray(local) ? local : []).forEach(i => { if (!ids.has(String(i.id))) lista.push(i); });
+        return lista;
+      };
+      let enviados = 0;
+      let falhas = 0;
+
+      for (const chave of Object.keys(localStorage)) {
+        const data = chave.match(/^rotina_operacional_cache_(\d{4}-\d{2}-\d{2})$/)?.[1];
+        if (!data || localStorage.getItem('rotina_sync_nuvem_v1_' + data)) continue;
+
+        try {
+          const dump = JSON.parse(localStorage.getItem(chave));
+          const local = dump.state || {};
+          const plantaoLocal = local.acompanhamentoPlantao || {};
+          const senso = (dump.sensoDeDono || []).filter(r => r.id !== 'senso_sample_1');
+          const temLancamento = senso.length || local.workdeskRounds || local.absentStaff?.length
+            || Object.values(local.tasks || {}).some(t => t.completed || t.logs?.length)
+            || Object.values(plantaoLocal).some(v => Object.keys(v || {}).length)
+            || Object.keys(local.lunchDeviations || {}).length
+            || Object.keys(local.productivityChecklists || {}).length;
+
+          if (temLancamento) {
+            const { data: nuvem, error: erroLeitura } = await supabaseClient
+              .from('rotina_operacional_diaria').select('*').eq('data', data).maybeSingle();
+            if (erroLeitura) throw erroLeitura;
+
+            const tarefas = { ...(local.tasks || {}), ...(nuvem?.tarefas || {}) };
+            Object.entries(local.tasks || {}).forEach(([id, t]) => {
+              if (t.completed && !tarefas[id]?.completed) tarefas[id] = t;
+            });
+
+            const passagem = { ...(local.passagemPlantao || {}), ...(nuvem?.passagem_plantao || {}) };
+            if (!nuvem?.passagem_plantao?.catalogo_tarefas) delete passagem.catalogo_tarefas;
+            const plantaoNuvem = nuvem?.passagem_plantao?.acompanhamento || {};
+            const acompanhamento = {
+              canaisReal: { ...plantaoLocal.canaisReal, ...plantaoNuvem.canaisReal },
+              canaisResponsaveis: { ...plantaoLocal.canaisResponsaveis, ...plantaoNuvem.canaisResponsaveis }
+            };
+            ['groupLogs', 'queueLogs', 'ligacoes', 'agendaLogs'].forEach(k => {
+              acompanhamento[k] = unir(plantaoNuvem[k], plantaoLocal[k]);
+            });
+            passagem.acompanhamento = acompanhamento;
+            passagem.checklists_produtividade = { ...local.productivityChecklists, ...nuvem?.passagem_plantao?.checklists_produtividade };
+
+            const wd = nuvem?.workdesk || {};
+            const ultima = (local.lastRoundTimestamp || '') > (wd.lastRoundTimestamp || '') ? local : wd;
+
+            const { error } = await supabaseClient.from('rotina_operacional_diaria').upsert({
+              data,
+              gestor_ativo: nuvem?.gestor_ativo || dump.activeOperator || activeOperator,
+              tarefas,
+              senso_de_dono: unir(nuvem?.senso_de_dono, senso),
+              workdesk: {
+                workdeskRounds: Math.max(local.workdeskRounds || 0, wd.workdeskRounds || 0),
+                lastRoundTime: ultima.lastRoundTime || null,
+                lastRoundUser: ultima.lastRoundUser || null,
+                lastRoundTimestamp: ultima.lastRoundTimestamp || null,
+                absentStaff: Array.from(new Set([...(local.absentStaff || []), ...(wd.absentStaff || [])]))
+              },
+              passagem_plantao: passagem,
+              almocos: { ...local.lunchDeviations, ...nuvem?.almocos },
+              progresso_percentual: Math.max(nuvem?.progresso_percentual || 0,
+                Math.round(masterSchedule.filter(t => tarefas[t.id]?.completed).length / (masterSchedule.length || 1) * 100)),
+              updated_at: new Date().toISOString()
+            }, { onConflict: 'data' });
+            if (error) throw error;
+
+            const linhas = masterSchedule.filter(t => tarefas[t.id]?.completed).map(t => ({
+              data, task_id: t.id, titulo: t.title, horario: t.time, responsavel: t.resp, categoria: t.category,
+              critica: !!t.critical, concluida: true, concluida_por: tarefas[t.id].user || null,
+              concluida_em: tarefas[t.id].timestamp || null, checked_time: tarefas[t.id].checkedTime || null,
+              no_horario: tarefas[t.id].onTime ?? true, logs: tarefas[t.id].logs || []
+            }));
+            if (linhas.length) {
+              const { error: erroTarefas } = await supabaseClient.from('rotina_operacional_tarefas')
+                .upsert(linhas, { onConflict: 'data,task_id', ignoreDuplicates: true });
+              if (erroTarefas) throw erroTarefas;
+            }
+            enviados++;
+          }
+          localStorage.setItem('rotina_sync_nuvem_v1_' + data, new Date().toISOString());
+        } catch (e) {
+          console.warn('[Sincronização] Falha ao enviar', data, e);
+          falhas++;
+        }
+      }
+
+      if (falhas) showToast(`⚠️ ${falhas} dia(s) ainda não foram para a nuvem. Recarregue para tentar de novo.`);
+      else if (enviados) showToast(`${enviados} dia(s) deste navegador enviados para a nuvem.`);
     }
 
     // Ajusta a tela ao perfil selecionado. É uma organização de tela, não um controle de acesso.
@@ -5566,6 +5769,7 @@
           }
           console.warn('[Supabase] Erro ao salvar:', error);
           updateCloudSyncUI('offline', error.message);
+          showToast('⚠️ Não salvou na nuvem. O lançamento ficou só neste navegador.');
           return;
         }
 
@@ -5959,7 +6163,7 @@
             dbState.sensoDeDono[dateStr] = dump.sensoDeDono;
           }
         }
-        let savedOp = localStorage.getItem('rotina_active_operator_v1');
+        let savedOp = operadorConta === 'Osiel' ? 'Osiel' : localStorage.getItem('rotina_active_operator_v1');
         if (savedOp) {
           if (normalizeName(savedOp) === 'jose carlos' || normalizeName(savedOp) === 'plantao') savedOp = 'José Carlos';
           if (normalizeName(savedOp) === 'mauricio') savedOp = 'Maurício';
@@ -6662,11 +6866,6 @@ END \$\$;
               scheduleCloudSync();
               renderLunchRuler();
             }
-
-            addAuditLog(
-              'Estouro Automático de Almoço (+15m)',
-              `${item.label} (saída ${item.time}, retorno ${item.returnTime}) ultrapassou o limite das ${item.maxTolerance}.`
-            );
 
             // Disparo automático de alerta de desvio no Discord
             sendDiscordLunchOverdueAlert(item, currentMins - maxTolMins).catch(() => {});
@@ -9825,7 +10024,6 @@ END \$\$;
           if (error) throw error;
           playChime(880, 0.15);
           showToast('Passagem de plantão salva com sucesso no Supabase!');
-          addAuditLog('Passagem de Plantão Salva', `Resumo das 19:00 registrado no Supabase por ${activeOperator}.`);
         } catch(err) {
           showToast('Erro ao salvar no banco: ' + (err.message || err));
         }
@@ -13297,7 +13495,7 @@ END \$\$;
     });
 
     // Page initialization
-    window.onload = function() {
+    window.onload = async function() {
       const picker = document.getElementById('datePicker');
       if (picker) picker.value = selectedDate;
 
@@ -13318,36 +13516,22 @@ END \$\$;
         }, 600);
       }
 
-      // Seed um exemplo inicial de Senso de Dono se não houver registros e nunca tiver sido excluído pelo usuário
-      const hasUserClearedSenso = localStorage.getItem('rotina_senso_cleared_' + selectedDate);
-      const hasEverSeededSenso = localStorage.getItem('rotina_senso_has_seeded_v1');
-      if (!hasUserClearedSenso && !hasEverSeededSenso && (!dbState.sensoDeDono[selectedDate] || dbState.sensoDeDono[selectedDate].length === 0)) {
-        localStorage.setItem('rotina_senso_has_seeded_v1', 'true');
-        dbState.sensoDeDono[selectedDate] = [
-          {
-            id: 'senso_sample_1',
-            timestamp: new Date().toISOString(),
-            time: '08:30',
-            user: 'Bruno',
-            aconteceu: 'Pico inicial de mensagens no grupo devido a 2 operadores com falha de conexão na VPN.',
-            acoes: 'Acionado suporte de TI imediatamente; redistribuídas as primeiras filas de abertura entre os demais operadores presentes.',
-            conhecimento: 'Operadores novatos ainda com dúvidas sobre o procedimento de contingência quando a VPN oscila.',
-            produto: 'VPN corporativa apresentou instabilidade entre 07h50 e 08h15.',
-            cliente: 'Tempo de espera inicial nos primeiros 10 atendimentos aumentou em 4 minutos, normalizado em seguida.',
-            processo: 'Documentar checklist de contingência rápida para acesso remoto fixado no grupo de abertura.'
-          }
-        ];
-      }
-
       aplicarPerfilOperador();
 
       // 2. Inicializa o cliente Supabase e conecta à nuvem
       initSupabase();
+      if (supabaseClient) {
+        if (!(await iniciarSessao())) return;
+        await enviarLancamentosLocais();
+      }
       fetchDateFromSupabase(selectedDate);
       subscribeToDateRealtime(selectedDate);
 
-      // 3. Busca e exibe apenas os usuários do perfil ADMIN da tabela profiles
-      fetchAndRenderAdminUsers();
+      // 3. Sem conexão com o banco, mantém a seleção local de gestor
+      if (!supabaseClient) {
+        document.getElementById('operatorSelectModal').classList.remove('hidden');
+        fetchAndRenderAdminUsers();
+      }
 
       // 4. Busca os colaboradores do perfil TIME da tabela profiles para a sessão de ausências das 07:45
       fetchTimeStaffList();
