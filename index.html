@@ -540,7 +540,7 @@
       color: var(--text-muted);
     }
     /* Perfil que acompanha somente o plantão (Osiel) */
-    body.somente-plantao :is(#moduleTab-routine, #moduleTab-agenda, #moduleTab-smartDashboard, #moduleTab-smartGerador, #moduleTab-all,
+    body.somente-plantao :is(#navGrupoSmart, #navGrupoGeral, #moduleTab-routine, #moduleTab-agenda, #moduleTab-smartDashboard, #moduleTab-smartGerador, #moduleTab-all,
       #workdeskTimerCard, #settingsModalOpenBtn, button[onclick="toggleTvMode(true)"], button[onclick="jumpToCurrentActivity()"]) {
       display: none !important;
     }
@@ -1268,13 +1268,57 @@
         position: static;
       }
     }
+
+    /* ======================= LAYOUT DE SISTEMA ======================= */
+    body { background-image: none; }
+    .app-sidebar {
+      position: fixed; inset: 0 auto 0 0; width: 260px; z-index: 40;
+      display: flex; flex-direction: column; gap: 1rem;
+      padding: 0 0.75rem 0.75rem;
+      background: var(--bg-secondary); border-right: 1px solid var(--border);
+    }
+    .app-sidebar .navbar-brand { height: 56px; margin: 0 -0.75rem; padding: 0 1rem; border-bottom: 1px solid var(--border); }
+    .app-nav { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 1.25rem; }
+    .app-nav-group, .app-sidebar-footer { display: flex; flex-direction: column; gap: 2px; }
+    .app-sidebar-footer { border-top: 1px solid var(--border); padding-top: 0.75rem; }
+    .app-nav-label { font-size: 0.65rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-muted); padding: 0 0.75rem 0.35rem; }
+    .app-sidebar .filter-tab { width: 100%; justify-content: flex-start; gap: 0.65rem; border-color: transparent; color: var(--text-secondary); padding: 0.55rem 0.75rem; }
+    .app-sidebar .filter-tab > i { font-size: 1rem; }
+    .app-sidebar .filter-tab:hover { color: var(--text-primary); background: #181818; }
+    .app-sidebar .filter-tab.active { color: var(--accent-1); background: rgba(251,191,36,0.12); box-shadow: inset 3px 0 0 var(--accent-1); }
+    .app-sidebar .filter-tab > [id^="moduleBadge"], .app-kbd, .app-status-dots { margin-left: auto; }
+    .app-kbd { font-size: 0.6rem; color: var(--text-muted); border: 1px solid var(--border); border-radius: 4px; padding: 0 0.3rem; }
+    .app-status-dots { display: flex; gap: 0.25rem; }
+    .app-page-title { min-width: 0; line-height: 1.25; }
+    .app-page-title h1 { font-size: 0.95rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .app-page-title p { font-size: 0.68rem; color: var(--text-muted); }
+    .navbar { z-index: 30; }
+    .system-card { border-radius: 12px; box-shadow: none !important; }
+    main .rounded-2xl { border-radius: 12px; }
+    main .shadow-xl, main .shadow-2xl { box-shadow: none; }
+    main .blur-3xl { display: none; }
+    /* O título da tela já está na barra superior; só a Visão Integrada repete os títulos */
+    body:not([data-view="all"]) :is(#plantaoAcompanhamentoSection, #validacaoAgendaSection) :is(h2, div:has(> div > h2) > p, div:has(> div > div > h2) > .w-10) { display: none; }
+    body:not([data-view="all"]) :is(#smartDashboardModuleContainer, #smartGeradorModuleContainer) > header { background: transparent; border: 0; padding: 0; justify-content: flex-end; }
+    body:not([data-view="all"]) :is(#smartDashboardModuleContainer, #smartGeradorModuleContainer) > header > div:first-child { display: none; }
+    :is(#plantaoAcompanhamentoSection, #validacaoAgendaSection) > .relative.z-10 { margin-top: 0; }
+    @media (min-width: 1024px) {
+      body { padding-left: 260px; }
+    }
+    @media (max-width: 1023px) {
+      .app-sidebar { position: static; width: 100%; flex-direction: row; align-items: center; overflow-x: auto; gap: 0.25rem; padding: 0.4rem 0.75rem; border-right: 0; border-bottom: 1px solid var(--border); }
+      .app-sidebar .navbar-brand, .app-nav-label { display: none; }
+      .app-nav, .app-nav-group, .app-sidebar-footer { flex: 0 0 auto; flex-direction: row; gap: 0.25rem; overflow: visible; }
+      .app-sidebar-footer { border-top: 0; padding-top: 0; }
+      .app-sidebar .filter-tab { width: auto; }
+      .app-page-title { display: none; }
+    }
   </style>
 </head>
 <body class="min-h-screen text-slate-100 flex flex-col bg-[#111111]">
 
-  <!-- Top Sticky Navbar (Padrão visual idêntico ao sistema_chat) -->
-  <header class="navbar">
-    <!-- Brand / Logo -->
+  <!-- Menu lateral -->
+  <aside class="app-sidebar" aria-label="Menu principal">
     <div class="navbar-brand" onclick="jumpToCurrentActivity()" title="Ir para atividade atual">
       <div class="navbar-logo-icon">
         <img src="logo.png" alt="logo" />
@@ -1282,10 +1326,68 @@
       <span class="navbar-logo-text">Service Desk <span class="text-[#fbbf24] font-bold">Chat</span></span>
     </div>
 
-    <!-- Divider & Page Breadcrumb -->
-    <div class="navbar-page-title hidden sm:flex items-center">
-      <span class="navbar-page-sep">|</span>
-      <span class="navbar-page-name font-semibold text-slate-200">Gestão Operacional</span>
+    <nav class="app-nav">
+      <div class="app-nav-group" id="navGrupoOperacao">
+        <span class="app-nav-label">Operação</span>
+        <button onclick="switchMainView('routine')" id="moduleTab-routine" class="filter-tab active" title="Trilha diária, rondas WorkDesk, almoços e senso de dono (atalho 1)">
+            <i class="ti ti-clock"></i>
+            <span>Trilha &amp; Rotina Diária</span>
+          </button>
+        <button onclick="switchMainView('plantao')" id="moduleTab-plantao" class="filter-tab" title="Monitoramento de canais, atendimentos em grupos, filas e ligações da central (atalho 2)">
+            <i class="ti ti-moon-stars text-[#fbbf24]"></i>
+            <span>Acompanhamento do Plantão</span>
+            <span id="moduleBadgePlantao" class="text-[10px] px-1.5 py-0.2 rounded-full bg-[#fbbf24]/20 text-[#fbbf24] font-bold border border-[#fbbf24]/30 hidden">0</span>
+          </button>
+        <button onclick="switchMainView('agenda')" id="moduleTab-agenda" class="filter-tab" title="Validação de OCs indevidas na agenda dos especialistas (atalho 3)">
+            <i class="ti ti-calendar-exclamation text-amber-400"></i>
+            <span>Validação de Agenda</span>
+            <span id="moduleBadgeAgenda" class="text-[10px] px-1.5 py-0.2 rounded-full bg-amber-500/20 text-amber-400 font-bold border border-amber-500/30 hidden">0</span>
+          </button>
+      </div>
+      <div class="app-nav-group" id="navGrupoSmart">
+        <span class="app-nav-label">Smart POS</span>
+        <button onclick="switchMainView('smartDashboard')" id="moduleTab-smartDashboard" class="filter-tab" title="Dashboard analítico, gráficos de falhas e histórico de Casos Smart (atalho 4)">
+            <i class="ti ti-chart-bar text-cyan-400"></i>
+            <span>Dashboard Smart</span>
+            <span id="moduleBadgeSmartCasos" class="text-[10px] px-1.5 py-0.2 rounded-full bg-cyan-500/20 text-cyan-400 font-bold border border-cyan-500/30 hidden">0</span>
+          </button>
+        <button onclick="switchMainView('smartGerador')" id="moduleTab-smartGerador" class="filter-tab" title="Gerador padronizado de casos e bugs do Smart POS (atalho 5)">
+            <i class="ti ti-device-mobile text-emerald-400"></i>
+            <span>Gerador de Caso Smart</span>
+          </button>
+      </div>
+      <div class="app-nav-group" id="navGrupoGeral">
+        <span class="app-nav-label">Geral</span>
+        <button onclick="switchMainView('all')" id="moduleTab-all" class="filter-tab" title="Exibir todos os módulos integrados em uma única tela">
+            <i class="ti ti-layers-linked"></i>
+            <span>Visão Integrada (Tudo)</span>
+          </button>
+      </div>
+    </nav>
+
+    <div class="app-sidebar-footer">
+      <button onclick="toggleTvMode(true)" title="Modo TV / Wallboard (Atalho: T)" class="filter-tab">
+        <i class="ti ti-device-tv text-[#fbbf24]"></i>
+        <span>Modo TV</span>
+        <kbd class="app-kbd">T</kbd>
+      </button>
+      <button id="settingsModalOpenBtn" onclick="openSettingsModal()" title="Configurações &amp; Central de Ferramentas (Nuvem, PDF, Métricas, Discord, WhatsApp, Fechamento 22h e Relatório)" class="filter-tab">
+        <i class="ti ti-settings text-base group-hover:rotate-45 transition-transform duration-300"></i>
+        <span>Configurações</span>
+        <span class="flex items-center gap-1 pl-1.5 app-status-dots" title="Status dos Serviços (Nuvem / Discord / WhatsApp)">
+          <span id="headerCloudDot" class="w-1.5 h-1.5 rounded-full bg-[#22c55e]" title="Nuvem Supabase"></span>
+          <span id="headerDiscordDot" class="w-1.5 h-1.5 rounded-full bg-slate-500" title="Discord"></span>
+          <span id="headerWhatsappDot" class="w-1.5 h-1.5 rounded-full bg-slate-500" title="WhatsApp"></span>
+        </span>
+      </button>
+    </div>
+  </aside>
+
+  <!-- Top Sticky Navbar (Padrão visual idêntico ao sistema_chat) -->
+  <header class="navbar">
+    <div class="app-page-title">
+      <h1 id="pageTitle">Trilha &amp; Rotina Diária</h1>
+      <p>Gestão Operacional</p>
     </div>
 
     <!-- Live Clock Display Badge -->
@@ -1338,69 +1440,15 @@
       </button>
 
       <!-- TV Mode Button -->
-      <button onclick="toggleTvMode(true)" title="Modo TV / Wallboard (Atalho: T)" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-[#1c1c1c] hover:bg-[#252525] text-slate-300 border border-[#2a2a2a] hover:border-[#404040] transition">
-        <i class="ti ti-device-tv text-[#fbbf24]"></i>
-        <span class="hidden 2xl:inline">Modo TV</span>
-        <kbd class="text-[9px] bg-[#111111] px-1 py-0.2 rounded text-slate-400 font-mono border border-[#2a2a2a]">T</kbd>
-      </button>
-
       <!-- Ícone de Configurações: Central de Ferramentas, Nuvem e Relatórios -->
-      <button id="settingsModalOpenBtn" onclick="openSettingsModal()" title="Configurações &amp; Central de Ferramentas (Nuvem, PDF, Métricas, Discord, WhatsApp, Fechamento 22h e Relatório)" class="flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-bold bg-[#fbbf24]/10 hover:bg-[#fbbf24]/20 text-[#fbbf24] border border-[#fbbf24]/40 hover:border-[#fbbf24] transition shadow-xs group">
-        <i class="ti ti-settings text-base group-hover:rotate-45 transition-transform duration-300"></i>
-        <span>Configurações</span>
-        <span class="flex items-center gap-1 pl-1.5 border-l border-[#fbbf24]/20" title="Status dos Serviços (Nuvem / Discord / WhatsApp)">
-          <span id="headerCloudDot" class="w-1.5 h-1.5 rounded-full bg-[#22c55e]" title="Nuvem Supabase"></span>
-          <span id="headerDiscordDot" class="w-1.5 h-1.5 rounded-full bg-slate-500" title="Discord"></span>
-          <span id="headerWhatsappDot" class="w-1.5 h-1.5 rounded-full bg-slate-500" title="WhatsApp"></span>
-        </span>
-      </button>
     </div>
   </header>
 
   <!-- Secondary Navigation & Control Strip -->
   <div class="bg-[#0e0e0e] border-b border-[#2a2a2a] px-4 sm:px-6 py-2.5">
     <div class="max-w-[1800px] w-full mx-auto flex flex-col gap-2.5">
-      <!-- Primary Modules Navigation Bar -->
-      <div class="flex items-center justify-between gap-3 border-b border-[#2a2a2a]/80 pb-2.5 overflow-x-auto">
-        <div class="flex items-center space-x-2 shrink-0">
-          <button onclick="switchMainView('routine')" id="moduleTab-routine" class="filter-tab active" title="Trilha diária, rondas WorkDesk, almoços e senso de dono (atalho 1)">
-            <i class="ti ti-clock"></i>
-            <span>Trilha &amp; Rotina Diária</span>
-          </button>
-
-          <button onclick="switchMainView('plantao')" id="moduleTab-plantao" class="filter-tab" title="Monitoramento de canais, atendimentos em grupos, filas e ligações da central (atalho 2)">
-            <i class="ti ti-moon-stars text-[#fbbf24]"></i>
-            <span>Acompanhamento do Plantão</span>
-            <span id="moduleBadgePlantao" class="text-[10px] px-1.5 py-0.2 rounded-full bg-[#fbbf24]/20 text-[#fbbf24] font-bold border border-[#fbbf24]/30 hidden">0</span>
-          </button>
-
-          <button onclick="switchMainView('agenda')" id="moduleTab-agenda" class="filter-tab" title="Validação de OCs indevidas na agenda dos especialistas (atalho 3)">
-            <i class="ti ti-calendar-exclamation text-amber-400"></i>
-            <span>Validação de Agenda</span>
-            <span id="moduleBadgeAgenda" class="text-[10px] px-1.5 py-0.2 rounded-full bg-amber-500/20 text-amber-400 font-bold border border-amber-500/30 hidden">0</span>
-          </button>
-
-          <button onclick="switchMainView('smartDashboard')" id="moduleTab-smartDashboard" class="filter-tab" title="Dashboard analítico, gráficos de falhas e histórico de Casos Smart (atalho 4)">
-            <i class="ti ti-chart-bar text-cyan-400"></i>
-            <span>Dashboard Smart</span>
-            <span id="moduleBadgeSmartCasos" class="text-[10px] px-1.5 py-0.2 rounded-full bg-cyan-500/20 text-cyan-400 font-bold border border-cyan-500/30 hidden">0</span>
-          </button>
-
-          <button onclick="switchMainView('smartGerador')" id="moduleTab-smartGerador" class="filter-tab" title="Gerador padronizado de casos e bugs do Smart POS (atalho 5)">
-            <i class="ti ti-device-mobile text-emerald-400"></i>
-            <span>Gerador de Caso Smart</span>
-          </button>
-
-          <button onclick="switchMainView('all')" id="moduleTab-all" class="filter-tab" title="Exibir todos os módulos integrados em uma única tela">
-            <i class="ti ti-layers-linked"></i>
-            <span>Visão Integrada (Tudo)</span>
-          </button>
-        </div>
-
-      </div>
-
       <!-- Row: Floor Coverage & WorkDesk 30m Micro-Controls -->
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div class="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-3">
         <!-- Live Coverage Slot Label -->
         <div class="flex items-center gap-2 overflow-x-auto">
           <span class="text-xs font-bold text-slate-400 uppercase tracking-wider shrink-0 flex items-center gap-1.5 pl-0.5">
@@ -1456,7 +1504,7 @@
       </div>
 
       <!-- Filter Buttons Row (Trilha Diurna/Noturna) -->
-      <div id="timelineFilterButtonsRow" class="flex items-center space-x-2 border-t border-[#2a2a2a]/60 pt-2 pb-0.5 overflow-x-auto">
+      <div id="timelineFilterButtonsRow" class="flex items-center flex-wrap gap-2 border-t border-[#2a2a2a]/60 pt-2 pb-0.5">
         <span class="text-xs font-bold text-slate-400 uppercase tracking-wider shrink-0 flex items-center gap-1.5 pl-0.5 pr-1">
           <i class="ti ti-filter text-[#fbbf24]"></i>
           <span>Filtro Trilha:</span>
@@ -1949,7 +1997,7 @@
             <span class="text-[11px] text-slate-400">Horário previsto vs. horário real</span>
           </div>
 
-          <div id="plantaoCanaisGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+          <div id="plantaoCanaisGrid" class="grid grid-cols-1 sm:grid-cols-2 min-[1440px]:grid-cols-4 gap-3.5">
             <!-- Rendered dynamically by renderPlantaoCanais() -->
           </div>
         </div>
@@ -10109,6 +10157,19 @@ END \$\$;
       if (smartDashBtn) smartDashBtn.classList.toggle('active', currentMainView === 'smartDashboard');
       if (smartGeradorBtn) smartGeradorBtn.classList.toggle('active', currentMainView === 'smartGerador');
       if (allBtn) allBtn.classList.toggle('active', currentMainView === 'all');
+
+      document.body.dataset.view = currentMainView;
+      const pageTitle = document.getElementById('pageTitle');
+      if (pageTitle) {
+        pageTitle.textContent = {
+          routine: 'Trilha & Rotina Diária',
+          plantao: 'Acompanhamento do Plantão',
+          agenda: 'Validação de Agenda',
+          smartDashboard: 'Dashboard Smart',
+          smartGerador: 'Gerador de Caso Smart',
+          all: 'Visão Integrada'
+        }[currentMainView];
+      }
 
       const routineContainer = document.getElementById('routineModuleContainer');
       const plantaoContainer = document.getElementById('plantaoModuleContainer');
