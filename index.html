@@ -1402,7 +1402,58 @@
     @media (max-width: 640px) {
       body.somente-plantao #plantaoCanaisGrid { grid-template-columns: 1fr; }
     }
-  </style>
+      /* Dashboard: saúde do plantão */
+    #plantaoSaudeModuleContainer { --sp-serie: #3987e5; }
+    #spConteudo { display: flex; flex-direction: column; gap: 16px; }
+    .sp-card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 18px; min-width: 0; }
+    .sp-card h3 { font-size: 14px; font-weight: 700; color: #f1f5f9; }
+    .sp-nota { font-size: 12px; color: #94a3b8; margin-top: 2px; }
+    .sp-vazio { text-align: center; color: #94a3b8; padding: 48px 18px; }
+    .sp-topo { display: grid; grid-template-columns: minmax(220px, 1fr) 2.4fr; gap: 16px; }
+    .sp-indice { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 8px; }
+    .sp-indice-valor strong { font-size: 64px; line-height: 1; font-weight: 800; color: #f8fafc; }
+    .sp-indice-valor span { color: #94a3b8; margin-left: 6px; font-size: 13px; }
+    .sp-pilares { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 28px; }
+    .sp-pilar > div:first-child { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #e2e8f0; }
+    .sp-pilar > div:first-child b { margin-left: auto; font-size: 18px; }
+    .sp-medidor { height: 6px; border-radius: 4px; background: #262b38; margin: 6px 0 4px; overflow: hidden; }
+    .sp-medidor i { display: block; height: 100%; border-radius: 4px; }
+    .sp-medidor.bom i { background: #22c55e; } .sp-medidor.atencao i { background: #fbbf24; } .sp-medidor.critico i { background: #ef4444; }
+    .sp-selo { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: #262b38; color: #cbd5e1; white-space: nowrap; }
+    .sp-selo.bom i { color: #22c55e; } .sp-selo.atencao i { color: #fbbf24; } .sp-selo.critico i { color: #ef4444; }
+    .sp-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 12px; }
+    .sp-kpi { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; }
+    .sp-kpi-rotulo { font-size: 12px; color: #94a3b8; }
+    .sp-kpi strong { font-size: 30px; line-height: 1.1; font-weight: 700; color: #f8fafc; }
+    .sp-insights { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 10px; margin-top: 12px; }
+    .sp-insight { display: flex; gap: 10px; background: #1f2330; border-radius: 12px; padding: 12px; }
+    .sp-insight > i { font-size: 18px; color: #94a3b8; }
+    .sp-insight.bom > i { color: #22c55e; } .sp-insight.atencao > i { color: #fbbf24; } .sp-insight.critico > i { color: #ef4444; }
+    .sp-insight b { font-size: 13px; color: #f1f5f9; } .sp-insight p { font-size: 12px; color: #94a3b8; margin-top: 2px; }
+    .sp-grade { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .sp-colunas { display: flex; gap: 2px; margin-top: 14px; overflow-x: auto; }
+    .sp-coluna { flex: 1; min-width: 34px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+    .sp-coluna-valor { font-size: 11px; color: #cbd5e1; height: 16px; }
+    .sp-coluna-area { height: 130px; width: 100%; display: flex; align-items: flex-end; justify-content: center; border-bottom: 1px solid #383f50; }
+    .sp-coluna-area i { width: 100%; max-width: 24px; background: var(--sp-serie); border-radius: 4px 4px 0 0; }
+    .sp-coluna-rotulo { font-size: 11px; color: #94a3b8; white-space: nowrap; }
+    .sp-barras { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
+    .sp-barra { display: grid; grid-template-columns: minmax(90px, 150px) 1fr auto; align-items: center; gap: 10px; font-size: 12px; }
+    .sp-barra-rotulo { color: #cbd5e1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .sp-barra-area { border-left: 1px solid #383f50; }
+    .sp-barra-area i { display: block; height: 14px; background: var(--sp-serie); border-radius: 0 4px 4px 0; min-width: 2px; }
+    .sp-barra-valor { color: #e2e8f0; text-align: right; min-width: 24px; }
+    [data-dica] { position: relative; outline-offset: 2px; }
+    [data-dica]:hover i, [data-dica]:focus-visible i { filter: brightness(1.25); }
+    .sp-barra[data-dica]:hover::after, .sp-barra[data-dica]:focus-visible::after { content: attr(data-dica); position: absolute; right: 0; bottom: calc(100% + 4px); z-index: 20; background: #0b0d12; border: 1px solid #383f50; color: #f1f5f9; border-radius: 8px; padding: 4px 8px; white-space: nowrap; }
+    .sp-coluna[data-dica]:hover .sp-coluna-rotulo, .sp-coluna[data-dica]:focus-visible .sp-coluna-rotulo { color: #f8fafc; font-weight: 700; }
+    .sp-tabela { overflow-x: auto; margin-top: 12px; }
+    .sp-tabela table { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+    .sp-tabela th, .sp-tabela td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+    .sp-tabela th { color: #94a3b8; font-weight: 600; } .sp-tabela th small { opacity: .7; }
+    .sp-mudo { color: #64748b; }
+    @media (max-width: 1000px) { .sp-topo, .sp-grade, .sp-pilares { grid-template-columns: minmax(0, 1fr); } }
+</style>
 </head>
 <body class="min-h-screen text-slate-100 flex flex-col bg-[#0f1117]">
 
@@ -1445,6 +1496,10 @@
             <i class="ti ti-moon-stars text-[#fbbf24]"></i>
             <span>Acompanhamento do Plantão</span>
             <span id="moduleBadgePlantao" class="text-[10px] px-1.5 py-0.2 rounded-full bg-[#fbbf24]/20 text-[#fbbf24] font-bold border border-[#fbbf24]/30 hidden">0</span>
+          </button>
+        <button onclick="switchMainView('plantaoSaude')" id="moduleTab-plantaoSaude" class="filter-tab" title="KPIs, gráficos e padrões do plantão noturno (atalho 7)">
+            <i class="ti ti-heart-rate-monitor text-emerald-400"></i>
+            <span>Saúde do Plantão</span>
           </button>
         <button onclick="switchMainView('agenda')" id="moduleTab-agenda" class="filter-tab" title="Validação de OCs indevidas na agenda dos especialistas (atalho 3)">
             <i class="ti ti-calendar-exclamation text-amber-400"></i>
@@ -2245,6 +2300,18 @@
       </section>
     </div>
     <!-- /plantaoModuleContainer -->
+
+    <!-- DASHBOARD: SAÚDE DO PLANTÃO NOTURNO -->
+    <div id="plantaoSaudeModuleContainer" class="space-y-4 hidden">
+      <div class="flex flex-wrap items-center gap-2">
+        <button class="filter-tab" data-sp-periodo="7" onclick="spDefinirPeriodo('7')">7 dias</button>
+        <button class="filter-tab" data-sp-periodo="30" onclick="spDefinirPeriodo('30')">30 dias</button>
+        <button class="filter-tab" data-sp-periodo="90" onclick="spDefinirPeriodo('90')">90 dias</button>
+        <button class="filter-tab active" data-sp-periodo="tudo" onclick="spDefinirPeriodo('tudo')">Tudo</button>
+        <button class="btn-outline ml-auto px-3 py-1.5 rounded-lg text-xs" onclick="carregarSaudePlantao()"><i class="ti ti-refresh"></i> Atualizar</button>
+      </div>
+      <div id="spConteudo"></div>
+    </div>
 
     <!-- ========================================================================= -->
     <!-- MÓDULO 3: VALIDAÇÃO DE AGENDA                                             -->
@@ -10401,7 +10468,7 @@ END \$\$;
     // =========================================================================
 
     function switchMainView(viewName) {
-      if (!['routine', 'plantao', 'agenda', 'smartDashboard', 'smartGerador', 'all'].includes(viewName)) viewName = 'routine';
+      if (!['routine', 'plantao', 'plantaoSaude', 'agenda', 'smartDashboard', 'smartGerador', 'all'].includes(viewName)) viewName = 'routine';
       if (isSomentePlantao()) {
         viewName = 'plantao';
       } else {
@@ -10412,6 +10479,7 @@ END \$\$;
       currentMainView = viewName;
       updateModuleNavigationUI();
       renderApp();
+      if (viewName === 'plantaoSaude') carregarSaudePlantao();
     }
 
     function updateModuleNavigationUI() {
@@ -10430,11 +10498,14 @@ END \$\$;
       if (allBtn) allBtn.classList.toggle('active', currentMainView === 'all');
 
       document.body.dataset.view = currentMainView;
+      document.getElementById('moduleTab-plantaoSaude')?.classList.toggle('active', currentMainView === 'plantaoSaude');
+      document.getElementById('plantaoSaudeModuleContainer')?.classList.toggle('hidden', currentMainView !== 'plantaoSaude');
       const pageTitle = document.getElementById('pageTitle');
       if (pageTitle) {
         pageTitle.textContent = {
           routine: 'Trilha & Rotina Diária',
           plantao: 'Acompanhamento do Plantão',
+          plantaoSaude: 'Saúde do Plantão Noturno',
           agenda: 'Validação de Agenda',
           smartDashboard: 'Dashboard Smart',
           smartGerador: 'Gerador de Caso Smart',
@@ -13441,6 +13512,316 @@ END \$\$;
       renderSmartGerador();
     }
 
+    // =========================================================================
+    // DASHBOARD: SAÚDE DO PLANTÃO NOTURNO (somente leitura)
+    // =========================================================================
+    const SP_LIMITE_MIN = 30; // atendimento em grupo / fila "ágil": resolvido em até X minutos
+    let spDados = null;       // noites consolidadas, por data
+    let spPeriodo = 'tudo';
+    let spSemDemandas = false; // a consulta não devolveu nenhuma demanda (tabela vazia ou sem permissão de leitura)
+
+    const spEsc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const spSoma = arr => arr.reduce((a, b) => a + b, 0);
+    const spPct = (parte, todo) => todo ? Math.round(parte / todo * 100) : null;
+    const spDataBR = d => d.slice(8, 10) + '/' + d.slice(5, 7);
+    const spPlural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
+
+    function spDuracao(inicio, fim) {
+      if (!inicio || !fim) return null;
+      const d = parseTimeToMinutes(fim) - parseTimeToMinutes(inicio);
+      return d < 0 ? d + 1440 : d;
+    }
+
+    function spMediana(valores) {
+      if (!valores.length) return null;
+      const v = [...valores].sort((a, b) => a - b);
+      const m = Math.floor(v.length / 2);
+      return Math.round(v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2);
+    }
+
+    function spContar(lista, chave) {
+      const mapa = {};
+      lista.forEach(item => { const k = chave(item); if (k) mapa[k] = (mapa[k] || 0) + 1; });
+      return Object.entries(mapa).sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0])));
+    }
+
+    async function spLerTabela(tabela, colunas = '*') {
+      const linhas = [];
+      for (let de = 0; ; de += 1000) {
+        const { data, error } = await supabaseClient.from(tabela).select(colunas).order(tabela === 'rotina_operacional_diaria' ? 'data' : 'id').range(de, de + 999);
+        if (error) throw error;
+        linhas.push(...(data || []));
+        if (!data || data.length < 1000) return linhas;
+      }
+    }
+
+    // Junta as tabelas do plantão com o que o painel grava na rotina diária
+    function spConsolidar(t) {
+      const noites = {};
+      const noite = data => noites[data] || (noites[data] = { data, canais: {}, grupos: [], filas: [], ligacoes: [], agenda: [], demandas: [] });
+      const dataDoTurno = {};
+
+      t.turnos.forEach(x => {
+        dataDoTurno[x.id] = x.data;
+        noite(x.data).canais = x.canais_real || {};
+        noite(x.data).callTotal = x.call_total || 0;
+      });
+      const anexar = (linhas, campo) => linhas.forEach(x => { if (dataDoTurno[x.turno_id]) noite(dataDoTurno[x.turno_id])[campo].push(x); });
+      anexar(t.grupos, 'grupos');
+      anexar(t.filas, 'filas');
+      anexar(t.ligacoes, 'ligacoes');
+      anexar(t.agenda, 'agenda');
+
+      // O que foi lançado no painel atual prevalece sobre o registro antigo, categoria por categoria
+      t.diaria.forEach(x => {
+        const a = x.passagem_plantao?.acompanhamento;
+        if (!a) return;
+        const canais = Object.fromEntries(Object.entries(a.canaisReal || {}).filter(([, v]) => v));
+        const mapa = { grupos: a.groupLogs, filas: a.queueLogs, ligacoes: a.ligacoes, agenda: a.agendaLogs };
+        if (Object.keys(canais).length) noite(x.data).canais = canais;
+        Object.entries(mapa).forEach(([campo, lista]) => { if (lista?.length) noite(x.data)[campo] = lista; });
+      });
+
+      // Demanda registrada de madrugada pertence à noite anterior
+      t.demandas.forEach(x => {
+        const d = new Date(x.created_at);
+        const hora = d.getHours();
+        if (hora < 6) d.setDate(d.getDate() - 1);
+        const data = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        noite(data).demandas.push({ ...x, hora });
+      });
+
+      return Object.values(noites).map(n => {
+        n.temCanais = Object.values(n.canais).some(Boolean);
+        n.qtdLigacoes = spSoma(n.ligacoes.map(l => Number(l.quantidade) || 0)) || n.callTotal || 0;
+        n.temRegistro = n.temCanais || n.qtdLigacoes > 0 || [n.grupos, n.filas, n.agenda, n.demandas].some(l => l.length);
+        n.pontualidade = n.temCanais ? calcularSaudePlantao({ acompanhamentoPlantao: { canaisReal: n.canais } }).score : null;
+        return n;
+      }).sort((a, b) => a.data.localeCompare(b.data));
+    }
+
+    async function carregarSaudePlantao() {
+      const alvo = document.getElementById('spConteudo');
+      if (!alvo) return;
+      if (!supabaseClient) {
+        alvo.innerHTML = '<div class="sp-card sp-vazio">Sem conexão com o banco. O dashboard usa somente dados salvos na nuvem.</div>';
+        return;
+      }
+      if (!spDados) alvo.innerHTML = '<div class="sp-card sp-vazio">Carregando dados do plantão…</div>';
+      try {
+        const [turnos, grupos, filas, ligacoes, agenda, demandas, diaria] = await Promise.all([
+          spLerTabela('plantaonoturno_turnos'),
+          spLerTabela('plantaonoturno_atendimentos_grupo'),
+          spLerTabela('plantaonoturno_filas'),
+          spLerTabela('plantaonoturno_ligacoes'),
+          spLerTabela('plantaonoturno_agenda_indevida'),
+          spLerTabela('plantaonoturno_demandas'),
+          spLerTabela('rotina_operacional_diaria', 'data,passagem_plantao')
+        ]);
+        spSemDemandas = !demandas.length;
+        spDados = spConsolidar({ turnos, grupos, filas, ligacoes, agenda, demandas, diaria });
+        renderSaudePlantao();
+      } catch (e) {
+        console.error('Dashboard do plantão:', e);
+        alvo.innerHTML = `<div class="sp-card sp-vazio">Não foi possível carregar os dados: ${spEsc(e.message)}</div>`;
+      }
+    }
+
+    function spDefinirPeriodo(p) {
+      spPeriodo = p;
+      renderSaudePlantao();
+    }
+
+    function spNivel(valor) {
+      if (valor === null) return { classe: 'neutro', icone: 'ti-minus', rotulo: 'Sem dados' };
+      if (valor >= 85) return { classe: 'bom', icone: 'ti-circle-check', rotulo: 'Saudável' };
+      if (valor >= 65) return { classe: 'atencao', icone: 'ti-alert-triangle', rotulo: 'Atenção' };
+      return { classe: 'critico', icone: 'ti-alert-octagon', rotulo: 'Crítico' };
+    }
+
+    function spColunas(pontos) {
+      const max = Math.max(1, ...pontos.map(p => p.v));
+      return `<div class="sp-colunas">${pontos.map(p => `
+        <div class="sp-coluna" tabindex="0" data-dica="${spEsc(p.dica)}">
+          <span class="sp-coluna-valor">${p.v || ''}</span>
+          <div class="sp-coluna-area"><i style="height:${p.v / max * 100}%"></i></div>
+          <span class="sp-coluna-rotulo">${spEsc(p.r)}</span>
+        </div>`).join('')}</div>`;
+    }
+
+    function spBarras(itens) {
+      if (!itens.length) return '<p class="sp-nota">Sem registros no período.</p>';
+      const max = Math.max(...itens.map(i => i.v));
+      return `<div class="sp-barras">${itens.map(i => `
+        <div class="sp-barra" tabindex="0" data-dica="${spEsc(i.dica || `${i.r}: ${i.v}`)}">
+          <span class="sp-barra-rotulo">${spEsc(i.r)}</span>
+          <div class="sp-barra-area"><i style="width:${i.v / max * 100}%"></i></div>
+          <span class="sp-barra-valor">${spEsc(i.texto ?? i.v)}</span>
+        </div>`).join('')}</div>`;
+    }
+
+    const spCartao = (titulo, subtitulo, corpo, classe = '') =>
+      `<section class="sp-card ${classe}"><h3>${titulo}</h3><p class="sp-nota">${subtitulo}</p>${corpo}</section>`;
+
+    function renderSaudePlantao() {
+      const alvo = document.getElementById('spConteudo');
+      if (!alvo || !spDados) return;
+      document.querySelectorAll('[data-sp-periodo]').forEach(b => b.classList.toggle('active', b.dataset.spPeriodo === spPeriodo));
+
+      let corte = '';
+      if (spPeriodo !== 'tudo') {
+        const d = new Date();
+        d.setDate(d.getDate() - Number(spPeriodo));
+        corte = d.toLocaleDateString('en-CA');
+      }
+      const todas = spDados.filter(n => n.data >= corte);
+      const noites = todas.filter(n => n.temRegistro);
+      const ultima = [...spDados].reverse().find(n => n.temRegistro);
+
+      if (!noites.length) {
+        alvo.innerHTML = `<div class="sp-card sp-vazio">Nenhum registro de plantão neste período.${ultima ? ` O último é de ${spDataBR(ultima.data)}/${ultima.data.slice(0, 4)}.` : ''}</div>`;
+        return;
+      }
+
+      const demandas = noites.flatMap(n => n.demandas);
+      const grupos = noites.flatMap(n => n.grupos);
+      const filas = noites.flatMap(n => n.filas);
+      const agenda = noites.flatMap(n => n.agenda);
+      const comCanais = noites.filter(n => n.temCanais);
+      const comDemandas = noites.filter(n => n.demandas.length);
+      const durGrupos = grupos.map(g => spDuracao(g.inicio, g.fim)).filter(v => v !== null);
+      const durFilas = filas.map(f => spDuracao(f.inicio, f.fim)).filter(v => v !== null);
+      const ligacoes = spSoma(noites.map(n => n.qtdLigacoes));
+      const recorrentes = demandas.filter(d => d.recorrente).length;
+
+      // --- Índice de saúde: média simples dos pilares que têm dados ---
+      const pontualidade = comCanais.length ? Math.round(spSoma(comCanais.map(n => n.pontualidade)) / comCanais.length) : null;
+      const duracoes = [...durGrupos, ...durFilas];
+      const ageis = duracoes.filter(v => v <= SP_LIMITE_MIN).length;
+      const agilidade = spPct(ageis, duracoes.length);
+      const semOc = comCanais.filter(n => !n.agenda.length).length;
+      const disciplina = spPct(semOc, comCanais.length);
+      const registro = spPct(comCanais.length, todas.length);
+      const pilares = [
+        { nome: 'Pontualidade dos canais', valor: pontualidade, base: `${spPlural(comCanais.length, 'noite', 'noites')} com horários; −5 pts por minuto de atraso` },
+        { nome: 'Agilidade', valor: agilidade, base: `${ageis} de ${duracoes.length} grupos e filas em até ${SP_LIMITE_MIN} min` },
+        { nome: 'Disciplina de agenda', valor: disciplina, base: `${semOc} de ${comCanais.length} noites acompanhadas sem OC indevida` },
+        { nome: 'Qualidade do registro', valor: registro, base: `${comCanais.length} de ${todas.length} turnos com horários dos canais` }
+      ];
+      const validos = pilares.filter(p => p.valor !== null);
+      const indice = validos.length ? Math.round(spSoma(validos.map(p => p.valor)) / validos.length) : null;
+      const nivel = spNivel(indice);
+
+      // --- Recortes ---
+      const porHora = spContar(demandas, d => String(d.hora));
+      const horas = porHora.map(([h]) => Number(h));
+      const faixa = horas.length ? Array.from({ length: Math.max(...horas) - Math.min(...horas) + 1 }, (_, i) => Math.min(...horas) + i) : [];
+      const qtdHora = Object.fromEntries(porHora);
+      const porTipo = spContar(demandas, d => d.tipo_demanda || 'Não informado');
+      const nomesOrigem = { CLIENTE_DIRETO: 'Cliente direto', GRUPO_WHATSAPP: 'Grupo de WhatsApp', CONTINUACAO: 'Continuação' };
+      const porOrigem = spContar(demandas, d => nomesOrigem[d.origem] || d.origem || 'Não informada');
+      const porTecnico = spContar(demandas, d => d.tecnico_plantao || 'Não informado');
+      const porCliente = spContar(demandas, d => d.cliente_registro && String(d.cliente_registro)).filter(c => c[1] > 1);
+      const porGrupo = spContar(grupos, g => g.nome).map(([nome, qtd]) => {
+        const durs = grupos.filter(g => g.nome === nome).map(g => spDuracao(g.inicio, g.fim)).filter(v => v !== null);
+        return { r: nome, v: spSoma(durs), texto: `${spSoma(durs)} min`, dica: `${nome}: ${spPlural(qtd, 'atendimento', 'atendimentos')}, ${spSoma(durs)} min no total` };
+      }).sort((a, b) => b.v - a.v);
+      const ocPorResp = spContar(agenda, a => a.responsavel || 'Não informado');
+
+      // --- Insights: só o que os números do período sustentam ---
+      const insights = [];
+      const add = (classe, icone, titulo, texto) => insights.push({ classe, icone, titulo, texto });
+      const hoje = new Date();
+      const diasParado = Math.floor((hoje - new Date(ultima.data + 'T12:00:00')) / 86400000);
+      if (diasParado > 3) add('critico', 'ti-database-off', `Sem registros há ${diasParado} dias`, `O último plantão com dados é de ${spDataBR(ultima.data)}. O índice abaixo descreve o passado, não o plantão de hoje.`);
+      if (spSemDemandas) add('atencao', 'ti-lock', 'Demandas fora da análise', 'O banco não devolveu nenhuma demanda: a leitura pode não estar liberada para o seu usuário. Horário de pico, tipos, técnicos e recorrência ficam ocultos.');
+      const atrasos = CANAIS_PLANTAO.map(c => {
+        const lista = comCanais.filter(n => n.canais[c.id]).map(n => parseTimeToMinutes(n.canais[c.id]) - parseTimeToMinutes(c.previsto));
+        return { canal: c.canal, resp: c.responsavel, previsto: c.previsto, total: lista.length, atrasos: lista.filter(v => v > 0) };
+      }).filter(c => c.total);
+      const pior = [...atrasos].sort((a, b) => b.atrasos.length - a.atrasos.length || spSoma(b.atrasos) - spSoma(a.atrasos))[0];
+      if (pior && pior.atrasos.length) add('atencao', 'ti-clock-exclamation', `${pior.canal} é o canal que mais atrasa`, `${pior.atrasos.length} de ${pior.total} noites depois das ${pior.previsto}, média de ${Math.round(spSoma(pior.atrasos) / pior.atrasos.length)} min.`);
+      else if (atrasos.length) add('bom', 'ti-clock-check', 'Canais no horário', 'Nenhum atraso nos horários registrados.');
+      if (demandas.length) {
+        const [h, q] = porHora[0];
+        add('neutro', 'ti-chart-histogram', `Pico de demanda às ${h}h`, `${q} de ${demandas.length} demandas (${spPct(q, demandas.length)}%) chegaram entre ${h}h e ${h}h59.`);
+        const [tec, qt] = porTecnico[0];
+        if (spPct(qt, demandas.length) >= 50) add('atencao', 'ti-user-exclamation', `Carga concentrada em ${spEsc(tec)}`, `${qt} de ${demandas.length} demandas (${spPct(qt, demandas.length)}%). Ausência dessa pessoa deixa o plantão exposto.`);
+        const outros = demandas.filter(d => !d.tipo_demanda || d.tipo_demanda === 'Outro').length;
+        if (spPct(outros, demandas.length) >= 30) add('atencao', 'ti-tags-off', `${spPct(outros, demandas.length)}% das demandas sem tipo definido`, `${outros} estão como “Outro” ou em branco, o que esconde a causa real. Vale criar novas categorias.`);
+        if (recorrentes) add(spPct(recorrentes, demandas.length) >= 15 ? 'atencao' : 'neutro', 'ti-repeat', `${spPct(recorrentes, demandas.length)}% de recorrência`, `${recorrentes} demandas marcadas como recorrentes; ${spPlural(porCliente.length, 'cliente voltou', 'clientes voltaram')} mais de uma vez.`);
+      }
+      if (agenda.length) add('atencao', 'ti-calendar-exclamation', `${spPlural(agenda.length, 'OC indevida', 'OCs indevidas')} na agenda`, `${ocPorResp.map(([r, q]) => `${spEsc(r)}: ${q}`).join(' · ')}.`);
+      if (porGrupo.length) add('neutro', 'ti-brand-whatsapp', `${spEsc(porGrupo[0].r)} é o grupo que mais consome tempo`, `${porGrupo[0].v} min de ${spSoma(porGrupo.map(g => g.v))} min em grupos no período.`);
+      if (todas.length - noites.length > 0) add('neutro', 'ti-file-off', `${spPlural(todas.length - noites.length, 'turno aberto sem nenhum lançamento', 'turnos abertos sem nenhum lançamento')}`, 'Não dá para saber se foram noites tranquilas ou não registradas.');
+
+      const kpi = (rotulo, valor, detalhe) => `<div class="sp-card sp-kpi"><span class="sp-kpi-rotulo">${rotulo}</span><strong>${valor}</strong><span class="sp-nota">${detalhe}</span></div>`;
+      const selo = n => `<span class="sp-selo ${n.classe}"><i class="ti ${n.icone}"></i>${n.rotulo}</span>`;
+
+      const celulaCanal = (n, c) => {
+        const real = n.canais[c.id];
+        if (!real) return '<td class="sp-mudo">—</td>';
+        const diff = parseTimeToMinutes(real) - parseTimeToMinutes(c.previsto);
+        return diff > 0
+          ? `<td><span class="sp-selo atencao" title="${diff} min de atraso"><i class="ti ti-alert-triangle"></i>${spEsc(real)} +${diff}</span></td>`
+          : `<td><span class="sp-selo bom" title="No horário"><i class="ti ti-check"></i>${spEsc(real)}</span></td>`;
+      };
+
+      alvo.innerHTML = `
+        <div class="sp-topo">
+          <section class="sp-card sp-indice">
+            <h3>Saúde do plantão noturno</h3>
+            <div class="sp-indice-valor"><strong>${indice ?? '—'}</strong><span>de 100</span></div>
+            ${selo(nivel)}
+            <p class="sp-nota">Média dos pilares ao lado. ${spDataBR(noites[0].data)} a ${spDataBR(noites[noites.length - 1].data)} · ${spPlural(noites.length, 'noite', 'noites')} com registro.</p>
+          </section>
+          <section class="sp-card sp-pilares">
+            ${pilares.map(p => { const n = spNivel(p.valor); return `
+              <div class="sp-pilar">
+                <div><span>${p.nome}</span>${selo(n)}<b>${p.valor ?? '—'}</b></div>
+                <div class="sp-medidor ${n.classe}"><i style="width:${p.valor || 0}%"></i></div>
+                <p class="sp-nota">${p.base}</p>
+              </div>`; }).join('')}
+          </section>
+        </div>
+
+        <div class="sp-kpis">
+          ${kpi('Demandas', spSemDemandas ? '—' : demandas.length, spSemDemandas ? 'não disponíveis' : comDemandas.length ? `média de ${(demandas.length / comDemandas.length).toFixed(1).replace('.', ',')} em ${spPlural(comDemandas.length, 'noite', 'noites')}` : 'sem registro')}
+          ${kpi('Atendimentos em grupo', grupos.length, durGrupos.length ? `mediana de ${spMediana(durGrupos)} min` : 'sem duração registrada')}
+          ${kpi('Filas', filas.length, filas.length ? `pico de ${Math.max(...filas.map(f => Number(f.quantidade) || 0))} na fila · mediana ${spMediana(durFilas) ?? '—'} min` : 'sem registro')}
+          ${kpi('Ligações', ligacoes, `em ${spPlural(noites.filter(n => n.qtdLigacoes).length, 'noite', 'noites')}`)}
+          ${kpi('OCs indevidas', agenda.length, `em ${spPlural(noites.filter(n => n.agenda.length).length, 'noite', 'noites')}`)}
+          ${kpi('Recorrência', demandas.length ? spPct(recorrentes, demandas.length) + '%' : '—', demandas.length ? `${recorrentes} de ${demandas.length} demandas` : 'não disponível')}
+        </div>
+
+        <section class="sp-card">
+          <h3>Insights e padrões</h3>
+          <div class="sp-insights">${insights.map(i => `
+            <div class="sp-insight ${i.classe}"><i class="ti ${i.icone}"></i><div><b>${i.titulo}</b><p>${i.texto}</p></div></div>`).join('')}</div>
+        </section>
+
+        <div class="sp-grade">
+          ${spSemDemandas ? '' : [            spCartao('Demandas por noite', 'Somente noites com demandas registradas', comDemandas.length ? spColunas(comDemandas.map(n => ({ r: spDataBR(n.data), v: n.demandas.length, dica: `${spDataBR(n.data)}: ${spPlural(n.demandas.length, 'demanda', 'demandas')}` }))) : '<p class="sp-nota">Sem registros no período.</p>'),
+            spCartao('Demandas por horário', 'Hora em que a demanda foi registrada', faixa.length ? spColunas(faixa.map(h => ({ r: h + 'h', v: qtdHora[h] || 0, dica: `${h}h: ${spPlural(qtdHora[h] || 0, 'demanda', 'demandas')}` }))) : '<p class="sp-nota">Sem registros no período.</p>'),
+            spCartao('Tipo de demanda', 'O que os clientes procuram à noite', spBarras(porTipo.map(([r, v]) => ({ r, v })))),
+            spCartao('Origem', 'Por onde a demanda chega', spBarras(porOrigem.map(([r, v]) => ({ r, v })))),
+            spCartao('Demandas por técnico', 'Distribuição da carga', spBarras(porTecnico.map(([r, v]) => ({ r, v })))),
+            spCartao('Clientes que voltaram', 'Registro do cliente com mais de uma demanda', porCliente.length ? spBarras(porCliente.slice(0, 8).map(([r, v]) => ({ r: 'Registro ' + r, v }))) : '<p class="sp-nota">Nenhum cliente repetido no período.</p>'),
+          ].join('')}
+          ${spCartao('Tempo por grupo de WhatsApp', 'Minutos somados de atendimento', spBarras(porGrupo.slice(0, 8)))}
+          ${spCartao('OCs indevidas por responsável', 'Lançamentos na agenda dos especialistas', spBarras(ocPorResp.map(([r, v]) => ({ r, v }))))}
+        </div>
+
+        <section class="sp-card">
+          <h3>Noite a noite</h3>
+          <p class="sp-nota">Horário real de entrada em cada canal (+ minutos de atraso) e volume da noite</p>
+          <div class="sp-tabela"><table>
+            <thead><tr><th>Noite</th>${CANAIS_PLANTAO.map(c => `<th>${c.canal} <small>${c.previsto}</small></th>`).join('')}<th>Demandas</th><th>Grupos</th><th>Filas</th><th>Ligações</th><th>OCs</th></tr></thead>
+            <tbody>${[...noites].reverse().map(n => `<tr><td>${spDataBR(n.data)}</td>${CANAIS_PLANTAO.map(c => celulaCanal(n, c)).join('')}<td>${n.demandas.length}</td><td>${n.grupos.length}</td><td>${n.filas.length}</td><td>${n.qtdLigacoes}</td><td>${n.agenda.length}</td></tr>`).join('')}</tbody>
+          </table></div>
+        </section>`;
+    }
+
     function renderApp() {
       renderWeekendNotice();
       updateModuleNavigationUI();
@@ -13468,6 +13849,7 @@ END \$\$;
       if (e.key === '4') switchMainView('smartDashboard');
       if (e.key === '5') switchMainView('smartGerador');
       if (e.key === '6') switchMainView('all');
+      if (e.key === '7') switchMainView('plantaoSaude');
       if (e.key === 't' || e.key === 'T') toggleTvMode(!tvModeActive);
       if (e.key === 'r' || e.key === 'R') triggerQuickWorkDeskRound();
       if (e.key === 'c' || e.key === 'C') copyShiftSummary();
@@ -13475,7 +13857,7 @@ END \$\$;
       if (e.key === 'e' || e.key === 'E') openExecutiveReportModal();
       if (e.key === 'a' || e.key === 'A') openAnalyticsModal();
       if (e.key === '?') {
-        showToast('⌨️ Atalhos: [1] Rotina | [2] Plantão | [3] Agenda | [4] Dash Smart | [5] Gerador Smart | [6] Tudo | [R] Ronda | [P] Passagem 19h | [E] Relatório | [T] TV');
+        showToast('⌨️ Atalhos: [1] Rotina | [2] Plantão | [3] Agenda | [4] Dash Smart | [5] Gerador Smart | [6] Tudo | [7] Saúde do Plantão | [R] Ronda | [P] Passagem 19h | [E] Relatório | [T] TV');
       }
       if (e.key === 'Escape') {
         toggleTvMode(false);

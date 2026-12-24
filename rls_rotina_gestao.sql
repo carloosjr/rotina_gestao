@@ -11,7 +11,7 @@ begin
 
   -- tabelas que o painel apenas lê
   foreach t in array array['plantaonoturno_turnos','plantaonoturno_atendimentos_grupo','plantaonoturno_filas',
-    'plantaonoturno_ligacoes','plantaonoturno_agenda_indevida']
+    'plantaonoturno_ligacoes','plantaonoturno_agenda_indevida','plantaonoturno_demandas']
   loop
     execute format('drop policy if exists rotina_gestao_admin_leitura on public.%I', t);
     execute format('create policy rotina_gestao_admin_leitura on public.%I for select to authenticated using (public.is_admin())', t);
