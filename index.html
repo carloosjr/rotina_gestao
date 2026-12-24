@@ -4521,19 +4521,28 @@
     let tvModeActive = false;
     let workdeskSecondsLeft = 30 * 60;
     let hasNotifiedThreeMinAlert = false;
-    let selectedDate = (function() {
-      const d = new Date();
-      const dayOfWeek = d.getDay();
-      if (dayOfWeek === 0) { // Domingo -> Sexta
-        d.setDate(d.getDate() - 2);
-      } else if (dayOfWeek === 6) { // Sábado -> Sexta
-        d.setDate(d.getDate() - 1);
+    // Dia de trabalho de um instante: sábado e domingo contam como a sexta-feira
+    function diaDeTrabalho(instante = new Date()) {
+      const d = new Date(instante);
+      if (d.getDay() === 0) d.setDate(d.getDate() - 2);
+      else if (d.getDay() === 6) d.setDate(d.getDate() - 1);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    let selectedDate = diaDeTrabalho();
+    let diaCorrente = selectedDate;
+
+    // Aba aberta de um dia para o outro: quem estava no dia atual passa para o novo dia
+    function virarDiaSeNecessario() {
+      const hoje = diaDeTrabalho();
+      if (hoje === diaCorrente) return;
+      const acompanhava = selectedDate === diaCorrente;
+      diaCorrente = hoje;
+      if (acompanhava) {
+        onDateSwitched(hoje);
+        showToast('📅 Novo dia: o painel passou para a data de hoje.');
       }
-      const y = d.getFullYear();
-      const m = String(d.getMonth() + 1).padStart(2, '0');
-      const dt = String(d.getDate()).padStart(2, '0');
-      return `${y}-${m}-${dt}`;
-    })();
+    }
 
     // In-memory persistent database for the session
     const dbState = {
@@ -5309,6 +5318,72 @@
       return true;
     }
 
+    // ---------- REGISTROS DO PLANTÃO GUARDADOS NA DATA ERRADA ----------
+    // Move no cache local cada registro para o dia em que foi criado. Se a nuvem já tem o registro
+    // na data do cache, ele fica onde está (pode ter sido um lançamento retroativo proposital).
+    async function separarPorDataDeCriacao() {
+      const categorias = ['groupLogs', 'queueLogs', 'ligacoes', 'agendaLogs'];
+      const prefixo = 'rotina_operacional_cache_';
+
+      for (const chave of Object.keys(localStorage)) {
+        const data = chave.match(/^rotina_operacional_cache_(\d{4}-\d{2}-\d{2})$/)?.[1];
+        if (!data || localStorage.getItem('rotina_sync_nuvem_v1_' + data)) continue;
+
+        try {
+          const dump = JSON.parse(localStorage.getItem(chave));
+          const plantao = dump.state?.acompanhamentoPlantao;
+          if (!plantao) continue;
+
+          const deOutroDia = item => {
+            if (!item.createdAt) return null;
+            const dia = diaDeTrabalho(item.createdAt);
+            return dia === data ? null : dia;
+          };
+          if (!categorias.some(c => (plantao[c] || []).some(deOutroDia))) continue;
+
+          const { data: nuvem, error } = await supabaseClient
+            .from('rotina_operacional_diaria').select('passagem_plantao').eq('data', data).maybeSingle();
+          if (error) throw error;
+          const naNuvem = new Set(categorias.flatMap(c => (nuvem?.passagem_plantao?.acompanhamento?.[c] || []).map(i => String(i.id))));
+
+          const movidos = new Set();
+          categorias.forEach(c => (plantao[c] || []).forEach(item => {
+            const dia = deOutroDia(item);
+            if (!dia || naNuvem.has(String(item.id))) return;
+
+            const destino = JSON.parse(localStorage.getItem(prefixo + dia) || 'null') || {
+              state: {
+                tasks: {}, workdeskRounds: 0, lastRoundTime: null, lastRoundUser: null, lastRoundTimestamp: null,
+                absentStaff: [], lunchDeviations: {}, productivityChecklists: {}, passagemPlantao: {},
+                acompanhamentoPlantao: { canaisReal: {}, canaisResponsaveis: {} }
+              },
+              sensoDeDono: [],
+              activeOperator: dump.activeOperator,
+              savedAt: dump.savedAt
+            };
+            const alvo = destino.state.acompanhamentoPlantao || (destino.state.acompanhamentoPlantao = {});
+            if (!(alvo[c] || []).some(i => String(i.id) === String(item.id))) alvo[c] = [...(alvo[c] || []), item];
+            localStorage.setItem(prefixo + dia, JSON.stringify(destino));
+            localStorage.removeItem('rotina_sync_nuvem_v1_' + dia);
+            movidos.add(String(item.id));
+          }));
+
+          if (!movidos.size) continue;
+          [plantao, dump.state.passagemPlantao?.acompanhamento].forEach(origem => {
+            if (!origem) return;
+            categorias.forEach(c => { if (origem[c]) origem[c] = origem[c].filter(i => !movidos.has(String(i.id))); });
+          });
+          localStorage.setItem(chave, JSON.stringify(dump));
+        } catch (e) {
+          console.warn('[Sincronização] Falha ao corrigir a data do cache', data, e);
+          // Sem conferir a nuvem, este dia não é enviado agora para não gravar na data errada
+          datasRetidas.add(data);
+        }
+      }
+    }
+
+    const datasRetidas = new Set();
+
     // ---------- ENVIO DO QUE FICOU SÓ NO NAVEGADOR ----------
     // Junta com o que já está na nuvem: nada é apagado e, em conflito, vale a nuvem.
     async function enviarLancamentosLocais() {
@@ -5321,9 +5396,12 @@
       let enviados = 0;
       let falhas = 0;
 
+      await separarPorDataDeCriacao();
+      loadLocalState(selectedDate);
+
       for (const chave of Object.keys(localStorage)) {
         const data = chave.match(/^rotina_operacional_cache_(\d{4}-\d{2}-\d{2})$/)?.[1];
-        if (!data || localStorage.getItem('rotina_sync_nuvem_v1_' + data)) continue;
+        if (!data || datasRetidas.has(data) || localStorage.getItem('rotina_sync_nuvem_v1_' + data)) continue;
 
         try {
           const dump = JSON.parse(localStorage.getItem(chave));
@@ -13933,6 +14011,9 @@ END \$\$;
       initSmartModule();
 
       // 9. Sincronização em tempo real periódica (4s) e revalidação ao focar a aba
+      setInterval(virarDiaSeNecessario, 30000);
+      window.addEventListener('focus', virarDiaSeNecessario);
+
       setInterval(() => {
         if (supabaseClient && !isSyncingToCloud) {
           fetchDateFromSupabase(selectedDate, true);
