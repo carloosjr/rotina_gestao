@@ -1,0 +1,29 @@
+name: Capturas do plantão (19h às 22h)
+
+on:
+  schedule:
+    # Segunda a sexta, horário de Brasília (UTC-3)
+    - cron: '0 22,23 * * 1-5' # 19h e 20h
+    - cron: '0 0,1 * * 2-6'   # 21h e 22h (já é o dia seguinte em UTC)
+  workflow_dispatch:
+
+jobs:
+  print:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Instalar o navegador
+        run: |
+          npm install --no-save --no-package-lock playwright@1
+          npx playwright install --with-deps chromium
+      - name: Tirar e enviar os prints
+        env:
+          SOFTCOMHUB_EMAIL: ${{ secrets.SOFTCOMHUB_EMAIL }}
+          SOFTCOMHUB_SENHA: ${{ secrets.SOFTCOMHUB_SENHA }}
+          SOFTCOMHUB_TV_URL: ${{ secrets.SOFTCOMHUB_TV_URL }}
+          ROTINA_PRINT_SEGREDO: ${{ secrets.ROTINA_PRINT_SEGREDO }}
+        run: node scripts/print-plantao.mjs

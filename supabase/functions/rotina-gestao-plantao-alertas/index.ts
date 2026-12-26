@@ -18,26 +18,39 @@ const turno = (h: string) => { const m = minutos(h); return m < 720 ? m + 1440 :
 const responder = (corpo: unknown, status = 200) =>
   new Response(JSON.stringify(corpo), { status, headers: { 'Content-Type': 'application/json' } })
 
-async function enviarDM(token: string, destinatario: string, texto: string) {
+async function enviarDM(token: string, destinatario: string, texto: string, imagens: { nome: string; bytes: Uint8Array }[] = []) {
   const chamar = async (rota: string, corpo: unknown) => {
+    const arquivo = corpo instanceof FormData
     const r = await fetch(`https://discord.com/api/v10${rota}`, {
       method: 'POST',
-      headers: { Authorization: `Bot ${token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify(corpo),
+      headers: { Authorization: `Bot ${token}`, ...(arquivo ? {} : { 'Content-Type': 'application/json' }) },
+      body: arquivo ? corpo : JSON.stringify(corpo),
     })
     if (!r.ok) throw new Error(`Discord ${r.status}: ${await r.text()}`)
     return r.json()
   }
   const dm = await chamar('/users/@me/channels', { recipient_id: destinatario })
   const pessoa = dm.recipients?.[0]
-  const msg = await chamar(`/channels/${dm.id}/messages`, { content: texto.slice(0, 1900), allowed_mentions: { parse: [] } })
+  const conteudo = { content: texto.slice(0, 1900), allowed_mentions: { parse: [] } }
+  let envio: unknown = conteudo
+  if (imagens.length) {
+    const form = new FormData()
+    form.append('payload_json', JSON.stringify(conteudo))
+    imagens.forEach((x, i) => form.append(`files[${i}]`, new Blob([x.bytes], { type: 'image/jpeg' }), `${x.nome}.jpg`))
+    envio = form
+  }
+  const msg = await chamar(`/channels/${dm.id}/messages`, envio)
   // Devolvido no teste, para conferir quem enviou e quem recebeu
   return { bot: msg.author?.username, destinatario: pessoa?.global_name || pessoa?.username, usuario: pessoa?.username }
 }
 
 serve(async (req) => {
   const segredo = Deno.env.get('ROTINA_PLANTAO_SEGREDO')
-  if (!segredo || req.headers.get('x-segredo') !== segredo) return responder({ error: 'não autorizado' }, 401)
+  // O segredo do print (usado pelo GitHub Actions) só permite enviar o print ou o aviso de falha
+  const segredoPrint = Deno.env.get('ROTINA_PRINT_SEGREDO')
+  const recebido = req.headers.get('x-segredo')
+  const doPrint = !!segredoPrint && recebido === segredoPrint
+  if (!doPrint && (!segredo || recebido !== segredo)) return responder({ error: 'não autorizado' }, 401)
 
   try {
     const corpo = await req.json().catch(() => ({}))
@@ -50,6 +63,43 @@ serve(async (req) => {
     const cfg = { ...PADRAO, ...salvo, alertas: { ...PADRAO.alertas, ...salvo.alertas } }
     const token = String(configs?.find((c) => c.chave === 'discord')?.valor?.botToken || Deno.env.get('DISCORD_BOT_TOKEN') || '').trim()
     const destino = String(cfg.alertas.destinatario || '').trim()
+
+    if (doPrint) {
+      const NOMES: Record<string, string> = { 'tv-suporte': 'TV · Suporte', 'tv-prime': 'TV · Prime', setor: 'Atendimentos com a tag Plantão · Suporte' }
+      // Seis horas a menos: um disparo atrasado, já de madrugada, ainda é da noite anterior
+      const noite = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Fortaleza' }).format(new Date(Date.now() - 6 * 3600_000))
+      const imagens: { nome: string; bytes: Uint8Array }[] = []
+      const salvos: string[] = []
+      const naoSalvas: string[] = []
+
+      for (const c of (corpo.capturas || []).filter((x: any) => NOMES[x.tela])) {
+        const bytes = Uint8Array.from(atob(c.imagem), (ch) => ch.charCodeAt(0))
+        imagens.push({ nome: c.tela, bytes })
+        try {
+          const caminho = `${noite}/${Date.now()}-${c.tela}.jpg`
+          const { error: erroImagem } = await db.storage.from('rotina-gestao-plantao-prints')
+            .upload(caminho, bytes, { contentType: 'image/jpeg' })
+          if (erroImagem) throw erroImagem
+          const { error: erroLinha } = await db.from('rotina_gestao_plantao_capturas')
+            .insert({ data: noite, tela: c.tela, metricas: c.metricas || {}, texto: c.texto || null, imagem_path: caminho })
+          if (erroLinha) throw erroLinha
+          salvos.push(caminho)
+        } catch (e) {
+          naoSalvas.push(NOMES[c.tela])
+          console.error('Captura não salva:', (e as Error).message)
+        }
+      }
+
+      const falhas = (corpo.falhas || []).filter((t: string) => NOMES[t]).map((t: string) => NOMES[t])
+      const horaLocal = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Fortaleza', hour: '2-digit', minute: '2-digit' }).format(new Date())
+      await enviarDM(token, destino, [
+        `📸 **Plantão às ${horaLocal}**`,
+        imagens.map((x) => NOMES[x.nome]).join(' | '),
+        falhas.length ? `⚠️ Não consegui capturar: ${falhas.join(', ')}. Veja a execução em Actions no GitHub.` : '',
+        naoSalvas.length ? `⚠️ Não salvou no banco: ${naoSalvas.join(', ')}.` : '',
+      ].filter(Boolean).join('\n'), imagens)
+      return responder({ ok: !naoSalvas.length, salvos }, naoSalvas.length ? 500 : 200)
+    }
 
     if (corpo.teste) {
       const envio = await enviarDM(token, destino, '✅ Teste dos alertas do plantão noturno. Os avisos vão chegar por aqui, de segunda a sexta.')
