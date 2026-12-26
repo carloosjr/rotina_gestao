@@ -29,7 +29,10 @@ async function enviarDM(token: string, destinatario: string, texto: string) {
     return r.json()
   }
   const dm = await chamar('/users/@me/channels', { recipient_id: destinatario })
-  await chamar(`/channels/${dm.id}/messages`, { content: texto.slice(0, 1900), allowed_mentions: { parse: [] } })
+  const pessoa = dm.recipients?.[0]
+  const msg = await chamar(`/channels/${dm.id}/messages`, { content: texto.slice(0, 1900), allowed_mentions: { parse: [] } })
+  // Devolvido no teste, para conferir quem enviou e quem recebeu
+  return { bot: msg.author?.username, destinatario: pessoa?.global_name || pessoa?.username, usuario: pessoa?.username }
 }
 
 serve(async (req) => {
@@ -49,8 +52,8 @@ serve(async (req) => {
     const destino = String(cfg.alertas.destinatario || '').trim()
 
     if (corpo.teste) {
-      await enviarDM(token, destino, '✅ Teste dos alertas do plantão noturno. Os avisos vão chegar por aqui, de segunda a sexta.')
-      return responder({ ok: true, teste: true })
+      const envio = await enviarDM(token, destino, '✅ Teste dos alertas do plantão noturno. Os avisos vão chegar por aqui, de segunda a sexta.')
+      return responder({ ok: true, teste: true, ...envio })
     }
     if (!cfg.alertas.ativo || !destino) return responder({ ok: true, motivo: 'alertas desligados' })
 
