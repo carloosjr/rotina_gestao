@@ -1453,6 +1453,14 @@
     .sp-lista li { display: flex; gap: 16px; padding: 7px 0; border-bottom: 1px solid var(--line); }
     .sp-lista li span:first-child { color: #94a3b8; white-space: nowrap; }
     .sp-ajustes { margin-bottom: 16px; }
+    .sp-capturas { margin-top: 16px; }
+    .sp-capturas select { margin-top: 10px; width: 160px; }
+    .sp-fotos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 8px; }
+    .sp-fotos a { display: block; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+    .sp-fotos img { width: 100%; height: 170px; object-fit: cover; object-position: top; display: block; }
+    .sp-fotos span { display: block; padding: 8px 10px; font-size: 12px; color: #94a3b8; }
+    .sp-capturas h4 { margin-top: 16px; font-size: 13px; font-weight: 700; }
+    @media (max-width: 800px) { .sp-fotos { grid-template-columns: minmax(0, 1fr); } }
     .sp-ajustes summary { cursor: pointer; font-size: 13px; font-weight: 700; }
     .sp-campos { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 12px; align-items: flex-end; }
     .sp-campos label { display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: #94a3b8; }
@@ -2328,6 +2336,7 @@
         <div id="spAjustes"></div>
       </details>
       <div id="spConteudo"></div>
+      <div id="spCapturas"></div>
     </div>
 
     <!-- ========================================================================= -->
@@ -13877,6 +13886,88 @@ END \$\$;
       }).sort((a, b) => a.data.localeCompare(b.data));
     }
 
+    // ---------- Capturas automáticas do SoftcomHub (19h às 22h) ----------
+    const SP_TELAS = { 'tv-suporte': 'TV · Suporte', 'tv-prime': 'TV · Prime', setor: 'Plantão · atendimentos' };
+    let spCapturas = [];
+    let spCapturaData = null;   // noite escolhida; null = a mais recente
+    let spCapturaDesenhada = '';
+
+    async function carregarCapturas() {
+      const alvo = document.getElementById('spCapturas');
+      if (!alvo || !supabaseClient) return;
+      const { data, error } = await supabaseClient.from('rotina_gestao_plantao_capturas')
+        .select('id,data,capturado_em,tela,metricas,imagem_path').order('id', { ascending: false }).range(0, 599);
+      if (error) {
+        console.error('Capturas do plantão:', error);
+        alvo.innerHTML = '<section class="sp-card sp-capturas sp-vazio">Não foi possível carregar as capturas.</section>';
+        spCapturaDesenhada = '';
+        return;
+      }
+      spCapturas = (data || []).reverse();
+      await renderCapturas();
+    }
+
+    function spResumoCaptura(c) {
+      const m = c.metricas || {};
+      const v = x => x ?? '—';
+      return c.tela === 'setor'
+        ? `Em andamento ${v(m.plantao?.em_andamento)} · Fila ${v(m.plantao?.na_fila)} · Limbo ${v(m.plantao?.limbo)}`
+        : `No fluxo ${v(m.clientes_no_fluxo)} · Fila ${v(m.na_fila)} · Excedidos ${v(m.excedidos)}`;
+    }
+
+    async function renderCapturas(forcar = false) {
+      const alvo = document.getElementById('spCapturas');
+      if (!alvo) return;
+      const datas = [...new Set(spCapturas.map(c => c.data))].reverse();
+      const data = datas.includes(spCapturaData) ? spCapturaData : datas[0];
+      const doDia = spCapturas.filter(c => c.data === data);
+      // Só redesenha quando muda, para as imagens não recarregarem a cada atualização
+      const marca = `${data}:${doDia.length}:${doDia[doDia.length - 1]?.id}`;
+      if (!forcar && marca === spCapturaDesenhada) return;
+
+      const titulo = '<h3>Capturas da noite</h3>';
+      if (!doDia.length) {
+        alvo.innerHTML = `<section class="sp-card sp-capturas">${titulo}<p class="sp-nota">Nenhuma captura ainda. Elas são feitas de segunda a sexta às 19h, 20h, 21h e 22h.</p></section>`;
+        spCapturaDesenhada = marca;
+        return;
+      }
+
+      const { data: links } = await supabaseClient.storage.from('rotina-gestao-plantao-prints')
+        .createSignedUrls(doDia.map(c => c.imagem_path), 3600);
+      const url = Object.fromEntries((links || []).map((l, i) => [doDia[i].imagem_path, l.signedUrl]));
+
+      // Capturas com até 3 minutos de diferença são da mesma rodada
+      const rodadas = [];
+      doDia.forEach(c => {
+        const t = new Date(c.capturado_em).getTime();
+        const ultima = rodadas[rodadas.length - 1];
+        if (ultima && t - ultima.t < 180000) ultima.itens.push(c);
+        else rodadas.push({ t, itens: [c] });
+      });
+      const hora = t => new Date(t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+      const de = (r, tela) => r.itens.find(c => c.tela === tela)?.metricas || {};
+      const v = x => x ?? '—';
+
+      alvo.innerHTML = `<section class="sp-card sp-capturas">${titulo}
+        <p class="sp-nota">Telas do SoftcomHub registradas automaticamente. Clique na imagem para ampliar.</p>
+        <select aria-label="Noite" class="system-input px-2 py-1 text-xs" onchange="spCapturaData = this.value; renderCapturas(true)">
+          ${datas.map(d => `<option value="${d}" ${d === data ? 'selected' : ''}>${spDataBR(d)}/${d.slice(0, 4)}</option>`).join('')}
+        </select>
+        <div class="sp-tabela"><table>
+          <thead><tr><th>Hora</th><th>Suporte no fluxo</th><th>Suporte na fila</th><th>Suporte excedidos</th><th>Prime no fluxo</th><th>Recebidos no dia</th><th>Plantão em andamento</th><th>Plantão na fila</th></tr></thead>
+          <tbody>${rodadas.map(r => `<tr><td>${hora(r.t)}</td><td>${v(de(r, 'tv-suporte').clientes_no_fluxo)}</td><td>${v(de(r, 'tv-suporte').na_fila)}</td><td>${v(de(r, 'tv-suporte').excedidos)}</td><td>${v(de(r, 'tv-prime').clientes_no_fluxo)}</td><td>${v(de(r, 'setor').geral?.recebidos_hoje)}</td><td>${v(de(r, 'setor').plantao?.em_andamento)}</td><td>${v(de(r, 'setor').plantao?.na_fila)}</td></tr>`).join('')}</tbody>
+        </table></div>
+        ${[...rodadas].reverse().map(r => `
+          <h4>${hora(r.t)}</h4>
+          <div class="sp-fotos">${r.itens.map(c => `
+            <a href="${spEsc(url[c.imagem_path] || '#')}" target="_blank" rel="noopener">
+              <img src="${spEsc(url[c.imagem_path] || '')}" alt="${SP_TELAS[c.tela] || spEsc(c.tela)} às ${hora(r.t)}" loading="lazy">
+              <span><b>${SP_TELAS[c.tela] || spEsc(c.tela)}</b><br>${spEsc(spResumoCaptura(c))}</span>
+            </a>`).join('')}</div>`).join('')}
+      </section>`;
+      spCapturaDesenhada = marca;
+    }
+
     async function carregarSaudePlantao() {
       const alvo = document.getElementById('spConteudo');
       if (!alvo) return;
@@ -13885,6 +13976,7 @@ END \$\$;
         return;
       }
       if (!spDados) alvo.innerHTML = '<div class="sp-card sp-vazio">Carregando dados do plantão…</div>';
+      carregarCapturas();
       try {
         await loadPlantaoConfig();
         const [turnos, grupos, filas, ligacoes, agenda, demandas, diaria] = await Promise.all([
