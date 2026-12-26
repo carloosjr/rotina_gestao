@@ -1447,6 +1447,16 @@
     [data-dica]:hover i, [data-dica]:focus-visible i { filter: brightness(1.25); }
     .sp-barra[data-dica]:hover::after, .sp-barra[data-dica]:focus-visible::after { content: attr(data-dica); position: absolute; right: 0; bottom: calc(100% + 4px); z-index: 20; background: #0b0d12; border: 1px solid #383f50; color: #f1f5f9; border-radius: 8px; padding: 4px 8px; white-space: nowrap; }
     .sp-coluna[data-dica]:hover .sp-coluna-rotulo, .sp-coluna[data-dica]:focus-visible .sp-coluna-rotulo { color: #f8fafc; font-weight: 700; }
+    .sp-agora { margin-bottom: 16px; }
+    .sp-agora-linha { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .sp-lista { margin-top: 10px; font-size: 12px; }
+    .sp-lista li { display: flex; gap: 16px; padding: 7px 0; border-bottom: 1px solid var(--line); }
+    .sp-lista li span:first-child { color: #94a3b8; white-space: nowrap; }
+    .sp-ajustes { margin-bottom: 16px; }
+    .sp-ajustes summary { cursor: pointer; font-size: 13px; font-weight: 700; }
+    .sp-campos { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 12px; align-items: flex-end; }
+    .sp-campos label { display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: #94a3b8; }
+    .sp-campos input:not([type=checkbox]) { width: 120px; }
     .sp-tabela { overflow-x: auto; margin-top: 12px; }
     .sp-tabela table { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
     .sp-tabela th, .sp-tabela td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
@@ -2152,6 +2162,8 @@
           </div>
         </div>
 
+        <div id="plantaoAgora" class="relative z-10"></div>
+
         <!-- 1. CANAIS OPERACIONAIS -->
         <div class="space-y-3">
           <div class="flex items-center justify-between">
@@ -2310,6 +2322,11 @@
         <button class="filter-tab active" data-sp-periodo="tudo" onclick="spDefinirPeriodo('tudo')">Tudo</button>
         <button class="btn-outline ml-auto px-3 py-1.5 rounded-lg text-xs" onclick="carregarSaudePlantao()"><i class="ti ti-refresh"></i> Atualizar</button>
       </div>
+      <div id="spAgora"></div>
+      <details class="sp-card sp-ajustes" ontoggle="if (this.open) spRenderAjustes()">
+        <summary><i class="ti ti-adjustments"></i> Metas, limites e alertas</summary>
+        <div id="spAjustes"></div>
+      </details>
       <div id="spConteudo"></div>
     </div>
 
@@ -10794,11 +10811,17 @@ END \$\$;
                 />
               </div>
 
+              ${!realVal && spAoVivo(selectedDate) ? `
+                <button type="button" onclick="setCanalHorarioReal('${canal.id}', getCurrentHHMM())" class="btn-outline w-full px-2 py-1.5 text-xs font-bold">
+                  <i class="ti ti-login"></i> Assumi agora
+                </button>` : ''}
+
               ${resultHtml}
             </div>
           </div>
         `;
       }).join('');
+      renderPlantaoAgora();
     }
 
     function setCanalHorarioReal(canalId, val) {
@@ -11006,6 +11029,7 @@ END \$\$;
       const badge = document.getElementById('plantaoGruposCountBadge');
       if (!container) return;
 
+      renderPlantaoAgora();
       const items = (state.acompanhamentoPlantao.groupLogs || []).slice().reverse();
       if (badge) badge.textContent = `${items.length} atendimento(s)`;
 
@@ -11039,9 +11063,9 @@ END \$\$;
                     Registrar fim
                   </button>
                 </div>
-                <span class="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-amber-500/15 text-amber-400 border border-amber-500/30 animate-pulse">
+                ${spSeloAtraso(log.inicio) || `<span class="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-amber-500/15 text-amber-400 border border-amber-500/30 animate-pulse">
                   Em andamento
-                </span>
+                </span>`}
                 <button onclick="excluirAtendimentoGrupo('${log.id}')" title="Excluir lançamento" class="text-slate-500 hover:text-rose-400 p-1.5 rounded hover:bg-[#1f2330] transition text-sm">
                   <i class="ti ti-trash"></i>
                 </button>
@@ -11308,6 +11332,7 @@ END \$\$;
       const badge = document.getElementById('plantaoFilasCountBadge');
       if (!container) return;
 
+      renderPlantaoAgora();
       const items = (state.acompanhamentoPlantao.queueLogs || []).slice().reverse();
       if (badge) badge.textContent = `${items.length} registro(s)`;
 
@@ -11341,9 +11366,9 @@ END \$\$;
                     Fila zerou
                   </button>
                 </div>
-                <span class="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-rose-500/15 text-rose-400 border border-rose-500/30">
+                ${spSeloAtraso(log.inicio) || `<span class="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-rose-500/15 text-rose-400 border border-rose-500/30">
                   Em fila
-                </span>
+                </span>`}
                 <button onclick="excluirFilaPlantao('${log.id}')" title="Excluir fila" class="text-slate-500 hover:text-rose-400 p-1.5 rounded hover:bg-[#1f2330] transition text-sm">
                   <i class="ti ti-trash"></i>
                 </button>
@@ -13593,7 +13618,179 @@ END \$\$;
     // =========================================================================
     // DASHBOARD: SAÚDE DO PLANTÃO NOTURNO (somente leitura)
     // =========================================================================
-    const SP_LIMITE_MIN = 30; // atendimento em grupo / fila "ágil": resolvido em até X minutos
+    // Ajustável em "Metas, limites e alertas"; o servidor de alertas lê a mesma configuração
+    const PLANTAO_CONFIG_PADRAO = {
+      fim: '22:00', limiteMin: 30, toleranciaMin: 15,
+      metas: { pontualidade: 85, agilidade: 85, disciplina: 85, registro: 85 },
+      alertas: { ativo: true, destinatario: '900696146849173544' }
+    };
+    let plantaoConfig = JSON.parse(JSON.stringify(PLANTAO_CONFIG_PADRAO));
+
+    async function loadPlantaoConfig() {
+      if (!supabaseClient) return;
+      try {
+        const { data, error } = await supabaseClient.from('rotina_operacional_config')
+          .select('valor').eq('chave', 'plantao_config').maybeSingle();
+        if (error || !data?.valor) return;
+        const v = data.valor;
+        plantaoConfig = {
+          ...PLANTAO_CONFIG_PADRAO, ...v,
+          metas: { ...PLANTAO_CONFIG_PADRAO.metas, ...v.metas },
+          alertas: { ...PLANTAO_CONFIG_PADRAO.alertas, ...v.alertas }
+        };
+      } catch (e) {
+        console.warn('[Plantão] Configuração não carregada', e);
+      }
+    }
+
+    // Minutos do horário dentro do turno: antes do meio-dia é a madrugada seguinte
+    const spMin = h => { const m = parseTimeToMinutes(h); return m < 720 ? m + 1440 : m; };
+    const spAoVivo = data => data === new Date().toLocaleDateString('en-CA');
+    const spDecorrido = inicio => Math.max(0, spMin(getCurrentHHMM()) - spMin(inicio));
+
+    function spSeloAtraso(inicio) {
+      if (!spAoVivo(selectedDate) || spDecorrido(inicio) <= plantaoConfig.limiteMin) return '';
+      return `<span class="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-rose-500/15 text-rose-400 border border-rose-500/30"><i class="ti ti-alert-triangle"></i> Há ${spDecorrido(inicio)} min</span>`;
+    }
+
+    // Situação de uma noite: quem assumiu, o que está sem fim e o último lançamento
+    function spSituacao(data, canaisReal, grupos, filas, ligacoes) {
+      const aoVivo = spAoVivo(data);
+      const agora = spMin(getCurrentHHMM());
+      const canais = CANAIS_PLANTAO.map(c => {
+        const real = canaisReal?.[c.id] || null;
+        const atrasado = !real && (!aoVivo || agora >= spMin(c.previsto) + plantaoConfig.toleranciaMin);
+        return { canal: c.canal, previsto: c.previsto, real, atrasado };
+      });
+      const abertos = [
+        ...(grupos || []).filter(g => !g.fim).map(g => ({ rotulo: g.nome, inicio: g.inicio })),
+        ...(filas || []).filter(f => !f.fim).map(f => ({ rotulo: `Fila com ${f.quantidade} ticket(s)`, inicio: f.inicio }))
+      ].map(i => ({ ...i, min: aoVivo ? spDecorrido(i.inicio) : null }));
+      const criados = [...(grupos || []), ...(filas || []), ...(ligacoes || [])]
+        .map(i => i.createdAt || i.created_at).filter(Boolean).sort();
+      return { aoVivo, canais, abertos, ultimo: criados[criados.length - 1] || null };
+    }
+
+    function spCartaoSituacao(titulo, s) {
+      const chip = (classe, icone, texto) => `<span class="sp-selo ${classe}"><i class="ti ${icone}"></i>${texto}</span>`;
+      const canais = s.canais.map(c => c.real ? chip('bom', 'ti-check', `${c.canal} ${spEsc(c.real)}`)
+        : c.atrasado ? chip('critico', 'ti-alert-octagon', `${c.canal}: sem entrada`)
+        : chip('neutro', 'ti-clock', `${c.canal} às ${c.previsto}`)).join('');
+      const abertos = s.abertos.map(a => {
+        const atrasado = a.min !== null && a.min > plantaoConfig.limiteMin;
+        return chip(atrasado ? 'critico' : 'atencao', atrasado ? 'ti-alert-octagon' : 'ti-hourglass',
+          `${spEsc(a.rotulo)} · ${a.min !== null ? `há ${a.min} min` : `desde ${spEsc(a.inicio)}, sem fim`}`);
+      }).join('');
+      const ultimo = s.ultimo ? `Último lançamento às ${new Date(s.ultimo).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}.` : 'Nenhum lançamento de atendimento ainda.';
+      return `<section class="sp-card sp-agora"><h3>${titulo}</h3><p class="sp-nota">${ultimo}</p>
+        <div class="sp-agora-linha">${canais}</div>
+        <div class="sp-agora-linha">${abertos || chip('bom', 'ti-circle-check', 'Nada em aberto')}</div></section>`;
+    }
+
+    function renderPlantaoAgora() {
+      const alvo = document.getElementById('plantaoAgora');
+      if (!alvo) return;
+      const a = ensureDateState(selectedDate).acompanhamentoPlantao || {};
+      const s = spSituacao(selectedDate, a.canaisReal, a.groupLogs, a.queueLogs, a.ligacoes);
+      const fimDoTurno = s.aoVivo && spMin(getCurrentHHMM()) >= spMin(plantaoConfig.fim) - 30;
+      const titulo = !s.aoVivo ? 'Conferência deste turno' : fimDoTurno ? 'Antes de encerrar, confira' : 'Plantão agora';
+      alvo.innerHTML = spCartaoSituacao(titulo, s);
+    }
+
+    // Três ou mais encerramentos em até 2 minutos: fechados juntos depois, a duração não é real
+    function spFechadosEmLote(noites) {
+      const lote = new Set();
+      noites.forEach(n => {
+        const fechados = [...n.grupos, ...n.filas].filter(i => i.fim).sort((a, b) => spMin(a.fim) - spMin(b.fim));
+        for (let i = 0; i + 2 < fechados.length; i++) {
+          if (spMin(fechados[i + 2].fim) - spMin(fechados[i].fim) <= 2) fechados.slice(i, i + 3).forEach(x => lote.add(x));
+        }
+      });
+      return lote;
+    }
+
+    function spPilares(todas) {
+      const noites = todas.filter(n => n.temRegistro);
+      const comCanais = noites.filter(n => n.temCanais);
+      const lote = spFechadosEmLote(noites);
+      const itens = noites.flatMap(n => [...n.grupos, ...n.filas]);
+      const duracoes = itens.filter(i => !lote.has(i)).map(i => spDuracao(i.inicio, i.fim)).filter(v => v !== null);
+      const semFim = itens.filter(i => !i.fim).length;
+      const entradas = spSoma(comCanais.map(n => Object.values(n.canais).filter(Boolean).length));
+      const ageis = duracoes.filter(v => v <= plantaoConfig.limiteMin).length;
+      const semOc = comCanais.filter(n => !n.agenda.length).length;
+      const media = v => v.length ? Math.round(spSoma(v) / v.length) : null;
+      const pilares = [
+        { id: 'pontualidade', nome: 'Pontualidade dos canais', valor: media(comCanais.map(n => n.pontualidade)), base: `${entradas} entradas registradas em ${spPlural(comCanais.length, 'noite', 'noites')}; −5 pts por minuto de atraso` },
+        { id: 'agilidade', nome: 'Agilidade', valor: spPct(ageis, duracoes.length), base: `${ageis} de ${duracoes.length} grupos e filas em até ${plantaoConfig.limiteMin} min${lote.size ? `; ${lote.size} fechados em bloco fora da conta` : ''}${semFim ? `; ${semFim} sem fim` : ''}` },
+        { id: 'disciplina', nome: 'Disciplina de agenda', valor: spPct(semOc, comCanais.length), base: `${semOc} de ${comCanais.length} noites acompanhadas sem OC indevida` },
+        { id: 'registro', nome: 'Qualidade do registro', valor: spPct(entradas + itens.length - semFim, todas.length * CANAIS_PLANTAO.length + itens.length), base: `${entradas} de ${todas.length * CANAIS_PLANTAO.length} entradas de canal e ${itens.length - semFim} de ${itens.length} atendimentos com fim` }
+      ];
+      return { pilares, indice: media(pilares.filter(p => p.valor !== null).map(p => p.valor)), lote };
+    }
+
+    function spPioraram(noites, lote) {
+      const lista = [];
+      [...noites].reverse().forEach(n => {
+        CANAIS_PLANTAO.forEach(c => {
+          const real = n.canais[c.id];
+          if (!real) lista.push([n.data, `${c.canal}: sem horário de entrada`]);
+          else if (parseTimeToMinutes(real) > parseTimeToMinutes(c.previsto)) lista.push([n.data, `${c.canal}: entrou ${parseTimeToMinutes(real) - parseTimeToMinutes(c.previsto)} min atrasado`]);
+        });
+        [...n.grupos.map(g => [g, g.nome]), ...n.filas.map(f => [f, `Fila com ${f.quantidade}`])].forEach(([i, nome]) => {
+          const d = spDuracao(i.inicio, i.fim);
+          if (d === null) lista.push([n.data, `${nome}: sem horário de fim`]);
+          else if (d > plantaoConfig.limiteMin && !lote.has(i)) lista.push([n.data, `${nome}: levou ${d} min`]);
+        });
+        n.agenda.forEach(a => lista.push([n.data, `OC indevida (${a.responsavel || 'sem responsável'})`]));
+      });
+      return lista;
+    }
+
+    function spRenderAjustes() {
+      const alvo = document.getElementById('spAjustes');
+      if (!alvo) return;
+      const c = plantaoConfig;
+      const num = (id, rotulo, v) => `<label>${rotulo}<input id="${id}" type="number" min="0" value="${v}" class="system-input px-2 py-1 text-xs"></label>`;
+      alvo.innerHTML = `
+        <div class="sp-campos">
+          <label>Fim do turno<input id="pcFim" type="time" value="${spEsc(c.fim)}" class="system-input px-2 py-1 text-xs"></label>
+          ${num('pcLimite', 'Limite por atendimento (min)', c.limiteMin)}
+          ${num('pcTolerancia', 'Tolerância de entrada (min)', c.toleranciaMin)}
+          ${num('pcMetaPontualidade', 'Meta pontualidade', c.metas.pontualidade)}
+          ${num('pcMetaAgilidade', 'Meta agilidade', c.metas.agilidade)}
+          ${num('pcMetaDisciplina', 'Meta agenda', c.metas.disciplina)}
+          ${num('pcMetaRegistro', 'Meta registro', c.metas.registro)}
+          <label>ID do Discord que recebe<input id="pcDestino" type="text" value="${spEsc(c.alertas.destinatario)}" class="system-input px-2 py-1 text-xs" style="width:200px"></label>
+          <label>Alertas no Discord<input id="pcAtivo" type="checkbox" ${c.alertas.ativo ? 'checked' : ''}></label>
+          <button type="button" onclick="spSalvarAjustes()" class="btn-accent px-4 py-1.5 text-xs font-bold">Salvar</button>
+        </div>`;
+    }
+
+    async function spSalvarAjustes() {
+      const v = id => document.getElementById(id).value.trim();
+      const n = (id, padrao) => v(id) === '' ? padrao : Math.max(0, Number(v(id)) || 0);
+      const d = PLANTAO_CONFIG_PADRAO;
+      const novo = {
+        fim: v('pcFim') || d.fim,
+        limiteMin: n('pcLimite', d.limiteMin),
+        toleranciaMin: n('pcTolerancia', d.toleranciaMin),
+        metas: {
+          pontualidade: n('pcMetaPontualidade', 85), agilidade: n('pcMetaAgilidade', 85),
+          disciplina: n('pcMetaDisciplina', 85), registro: n('pcMetaRegistro', 85)
+        },
+        alertas: { ativo: document.getElementById('pcAtivo').checked, destinatario: v('pcDestino') }
+      };
+      const { error } = await supabaseClient.from('rotina_operacional_config')
+        .upsert({ chave: 'plantao_config', valor: novo, updated_at: new Date().toISOString() }, { onConflict: 'chave' });
+      if (error) {
+        showToast('Não foi possível salvar os ajustes na nuvem.');
+        return;
+      }
+      plantaoConfig = novo;
+      renderSaudePlantao();
+      showToast('Ajustes salvos.');
+    }
     let spDados = null;       // noites consolidadas, por data
     let spPeriodo = 'tudo';
     let spSemDemandas = false; // a consulta não devolveu nenhuma demanda (tabela vazia ou sem permissão de leitura)
@@ -13673,7 +13870,9 @@ END \$\$;
         n.temCanais = Object.values(n.canais).some(Boolean);
         n.qtdLigacoes = spSoma(n.ligacoes.map(l => Number(l.quantidade) || 0)) || n.callTotal || 0;
         n.temRegistro = n.temCanais || n.qtdLigacoes > 0 || [n.grupos, n.filas, n.agenda, n.demandas].some(l => l.length);
-        n.pontualidade = n.temCanais ? calcularSaudePlantao({ acompanhamentoPlantao: { canaisReal: n.canais } }).score : null;
+        const notas = CANAIS_PLANTAO.filter(c => n.canais[c.id])
+          .map(c => Math.max(0, 100 - Math.max(0, parseTimeToMinutes(n.canais[c.id]) - parseTimeToMinutes(c.previsto)) * 5));
+        n.pontualidade = notas.length ? Math.round(spSoma(notas) / notas.length) : null;
         return n;
       }).sort((a, b) => a.data.localeCompare(b.data));
     }
@@ -13687,6 +13886,7 @@ END \$\$;
       }
       if (!spDados) alvo.innerHTML = '<div class="sp-card sp-vazio">Carregando dados do plantão…</div>';
       try {
+        await loadPlantaoConfig();
         const [turnos, grupos, filas, ligacoes, agenda, demandas, diaria] = await Promise.all([
           spLerTabela('plantaonoturno_turnos'),
           spLerTabela('plantaonoturno_atendimentos_grupo'),
@@ -13752,6 +13952,13 @@ END \$\$;
         d.setDate(d.getDate() - Number(spPeriodo));
         corte = d.toLocaleDateString('en-CA');
       }
+      const hojeIso = new Date().toLocaleDateString('en-CA');
+      const noiteHoje = spDados.find(n => n.data === hojeIso);
+      const diaSemana = new Date().getDay();
+      const agoraAlvo = document.getElementById('spAgora');
+      if (agoraAlvo) agoraAlvo.innerHTML = diaSemana === 0 || diaSemana === 6 ? '' : spCartaoSituacao('Plantão agora',
+        spSituacao(hojeIso, noiteHoje?.canais, noiteHoje?.grupos, noiteHoje?.filas, noiteHoje?.ligacoes));
+
       const todas = spDados.filter(n => n.data >= corte);
       const noites = todas.filter(n => n.temRegistro);
       const ultima = [...spDados].reverse().find(n => n.temRegistro);
@@ -13767,28 +13974,28 @@ END \$\$;
       const agenda = noites.flatMap(n => n.agenda);
       const comCanais = noites.filter(n => n.temCanais);
       const comDemandas = noites.filter(n => n.demandas.length);
-      const durGrupos = grupos.map(g => spDuracao(g.inicio, g.fim)).filter(v => v !== null);
-      const durFilas = filas.map(f => spDuracao(f.inicio, f.fim)).filter(v => v !== null);
+      const { pilares, indice, lote } = spPilares(todas);
+      const durGrupos = grupos.filter(g => !lote.has(g)).map(g => spDuracao(g.inicio, g.fim)).filter(v => v !== null);
+      const durFilas = filas.filter(f => !lote.has(f)).map(f => spDuracao(f.inicio, f.fim)).filter(v => v !== null);
       const ligacoes = spSoma(noites.map(n => n.qtdLigacoes));
       const recorrentes = demandas.filter(d => d.recorrente).length;
 
-      // --- Índice de saúde: média simples dos pilares que têm dados ---
-      const pontualidade = comCanais.length ? Math.round(spSoma(comCanais.map(n => n.pontualidade)) / comCanais.length) : null;
-      const duracoes = [...durGrupos, ...durFilas];
-      const ageis = duracoes.filter(v => v <= SP_LIMITE_MIN).length;
-      const agilidade = spPct(ageis, duracoes.length);
-      const semOc = comCanais.filter(n => !n.agenda.length).length;
-      const disciplina = spPct(semOc, comCanais.length);
-      const registro = spPct(comCanais.length, todas.length);
-      const pilares = [
-        { nome: 'Pontualidade dos canais', valor: pontualidade, base: `${spPlural(comCanais.length, 'noite', 'noites')} com horários; −5 pts por minuto de atraso` },
-        { nome: 'Agilidade', valor: agilidade, base: `${ageis} de ${duracoes.length} grupos e filas em até ${SP_LIMITE_MIN} min` },
-        { nome: 'Disciplina de agenda', valor: disciplina, base: `${semOc} de ${comCanais.length} noites acompanhadas sem OC indevida` },
-        { nome: 'Qualidade do registro', valor: registro, base: `${comCanais.length} de ${todas.length} turnos com horários dos canais` }
-      ];
-      const validos = pilares.filter(p => p.valor !== null);
-      const indice = validos.length ? Math.round(spSoma(validos.map(p => p.valor)) / validos.length) : null;
+      // --- Comparação com o período anterior de mesmo tamanho ---
+      let anterior = null;
+      if (corte) {
+        const d = new Date();
+        d.setDate(d.getDate() - 2 * Number(spPeriodo));
+        const inicio = d.toLocaleDateString('en-CA');
+        anterior = spPilares(spDados.filter(n => n.data >= inicio && n.data < corte));
+      }
+      const variacao = (atual, antes) => {
+        if (!anterior) return '';
+        if (atual === null || antes === null) return ' · sem base de comparação';
+        const d = atual - antes;
+        return ` · ${d > 0 ? '▲ +' + d : d < 0 ? '▼ ' + d : 'igual'} vs. período anterior`;
+      };
       const nivel = spNivel(indice);
+      const pioraram = spPioraram(noites, lote);
 
       // --- Recortes ---
       const porHora = spContar(demandas, d => String(d.hora));
@@ -13801,7 +14008,7 @@ END \$\$;
       const porTecnico = spContar(demandas, d => d.tecnico_plantao || 'Não informado');
       const porCliente = spContar(demandas, d => d.cliente_registro && String(d.cliente_registro)).filter(c => c[1] > 1);
       const porGrupo = spContar(grupos, g => g.nome).map(([nome, qtd]) => {
-        const durs = grupos.filter(g => g.nome === nome).map(g => spDuracao(g.inicio, g.fim)).filter(v => v !== null);
+        const durs = grupos.filter(g => g.nome === nome && !lote.has(g)).map(g => spDuracao(g.inicio, g.fim)).filter(v => v !== null);
         return { r: nome, v: spSoma(durs), texto: `${spSoma(durs)} min`, dica: `${nome}: ${spPlural(qtd, 'atendimento', 'atendimentos')}, ${spSoma(durs)} min no total` };
       }).sort((a, b) => b.v - a.v);
       const ocPorResp = spContar(agenda, a => a.responsavel || 'Não informado');
@@ -13851,13 +14058,14 @@ END \$\$;
             <h3>Saúde do plantão noturno</h3>
             <div class="sp-indice-valor"><strong>${indice ?? '—'}</strong><span>de 100</span></div>
             ${selo(nivel)}
-            <p class="sp-nota">Média dos pilares ao lado. ${spDataBR(noites[0].data)} a ${spDataBR(noites[noites.length - 1].data)} · ${spPlural(noites.length, 'noite', 'noites')} com registro.</p>
+            <p class="sp-nota">Média dos pilares ao lado${variacao(indice, anterior?.indice ?? null)}. ${spDataBR(noites[0].data)} a ${spDataBR(noites[noites.length - 1].data)} · ${spPlural(noites.length, 'noite', 'noites')} com registro.</p>
           </section>
           <section class="sp-card sp-pilares">
             ${pilares.map(p => { const n = spNivel(p.valor); return `
               <div class="sp-pilar">
                 <div><span>${p.nome}</span>${selo(n)}<b>${p.valor ?? '—'}</b></div>
                 <div class="sp-medidor ${n.classe}"><i style="width:${p.valor || 0}%"></i></div>
+                <p class="sp-nota">Meta ${plantaoConfig.metas[p.id]}${p.valor === null ? '' : p.valor >= plantaoConfig.metas[p.id] ? ' ✓ atingida' : ` · faltam ${plantaoConfig.metas[p.id] - p.valor}`}${variacao(p.valor, anterior?.pilares.find(x => x.id === p.id).valor ?? null)}</p>
                 <p class="sp-nota">${p.base}</p>
               </div>`; }).join('')}
           </section>
@@ -13876,6 +14084,12 @@ END \$\$;
           <h3>Insights e padrões</h3>
           <div class="sp-insights">${insights.map(i => `
             <div class="sp-insight ${i.classe}"><i class="ti ${i.icone}"></i><div><b>${i.titulo}</b><p>${i.texto}</p></div></div>`).join('')}</div>
+        </section>
+
+        <section class="sp-card">
+          <h3>O que derrubou a nota</h3>
+          <p class="sp-nota">${pioraram.length ? `${Math.min(15, pioraram.length)} de ${pioraram.length} ocorrências, das noites mais recentes` : 'Nada no período.'}</p>
+          <ul class="sp-lista">${pioraram.slice(0, 15).map(([d, t]) => `<li><span>${spDataBR(d)}</span><span>${spEsc(t)}</span></li>`).join('')}</ul>
         </section>
 
         <div class="sp-grade">
@@ -14009,6 +14223,13 @@ END \$\$;
 
       // 8. Inicializa e carrega casos do Gerador e Dashboard Smart
       initSmartModule();
+
+      loadPlantaoConfig().then(renderPlantaoAgora);
+      setInterval(renderPlantaoAgora, 30000);
+      // Saúde do plantão aberta: relê o banco a cada 2 minutos
+      setInterval(() => {
+        if (document.visibilityState === 'visible' && currentMainView === 'plantaoSaude') carregarSaudePlantao();
+      }, 120000);
 
       // 9. Sincronização em tempo real periódica (4s) e revalidação ao focar a aba
       setInterval(virarDiaSeNecessario, 30000);
