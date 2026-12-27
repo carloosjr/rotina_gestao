@@ -1,9 +1,9 @@
 name: Fechamento Diário 22h - Service Desk
 
 on:
-  schedule:
-    # 01:00 UTC = 22:00 Horário de Brasília (BRT) todos os dias
-    - cron: '0 1 * * *'
+  # Sem agendamento aqui: o disparo diário das 22:00 é feito somente pelo
+  # pg_cron do Supabase. Manter os dois agendadores causava o fechamento
+  # duplicado. Este workflow fica apenas para disparo manual.
   workflow_dispatch:
     inputs:
       targetDate:
