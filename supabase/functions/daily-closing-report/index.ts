@@ -53,9 +53,15 @@ serve(async (req) => {
     // 2. Calcula métricas
     const totalTarefas = tarefas?.length || 0
     const concluidas = tarefas?.filter((t: any) => t.concluida)?.length || 0
-    const aderencia = totalTarefas > 0 ? Math.round((concluidas / totalTarefas) * 100) : 0
+    // Sem rotinas registradas não há aderência a exibir: null vira '—' no
+    // relatório, em vez de inventar 0% (ou 100% no senso de dono).
+    const aderencia = totalTarefas > 0 ? Math.round((concluidas / totalTarefas) * 100) : null
+    const aderenciaDisplay = aderencia === null ? '—' : `${aderencia}%`
     const rondasCount = workdesk?.length || diaria?.workdesk_rondas || 0
-    const sensoNota = sensoDono?.reduce((acc: number, curr: any) => acc + (curr.nota || 0), 0) / (sensoDono?.length || 1) || 100
+    const sensoNota = sensoDono && sensoDono.length > 0
+      ? sensoDono.reduce((acc: number, curr: any) => acc + (curr.nota || 0), 0) / sensoDono.length
+      : null
+    const sensoDisplay = sensoNota === null ? '—' : `${Math.round(sensoNota)}%`
 
     const pendentes = tarefas?.filter((t: any) => !t.concluida) || []
 
@@ -96,7 +102,7 @@ serve(async (req) => {
 
           <div class="kpi-grid">
             <div class="kpi-box">
-              <div class="kpi-val">${aderencia}%</div>
+              <div class="kpi-val">${aderenciaDisplay}</div>
               <div class="kpi-lbl">Aderência Geral</div>
             </div>
             <div class="kpi-box">
@@ -108,7 +114,7 @@ serve(async (req) => {
               <div class="kpi-lbl">Rondas WorkDesk</div>
             </div>
             <div class="kpi-box">
-              <div class="kpi-val">${Math.round(sensoNota)}%</div>
+              <div class="kpi-val">${sensoDisplay}</div>
               <div class="kpi-lbl">Senso de Dono</div>
             </div>
           </div>
@@ -128,7 +134,13 @@ serve(async (req) => {
             `).join('')}
           </div>
 
-          ${pendentes.length > 0 ? `
+          ${totalTarefas === 0 ? `
+            <div class="section" style="text-align: center;">
+              <span style="color: #94a3b8; font-weight: bold; font-size: 13px;">
+                Sem rotinas registradas para esta data.
+              </span>
+            </div>
+          ` : pendentes.length > 0 ? `
             <div class="section" style="background: rgba(239, 68, 68, 0.05);">
               <h2 style="color: #f87171;">Pendências Identificadas (${pendentes.length})</h2>
               ${pendentes.map((p: any) => `
@@ -167,7 +179,10 @@ serve(async (req) => {
           method: 'POST',
           headers: {
             'Authorization': `Bearer ${resendApiKey.trim()}`,
-            'Content-Type': 'application/json'
+            'Content-Type': 'application/json',
+            // Idempotência: disparos repetidos do mesmo fechamento não
+            // geram e-mails duplicados no Resend.
+            'Idempotency-Key': `fechamento-diario-${targetDate}-${recipientEmail}`
           },
           body: JSON.stringify({
             from: resendFrom,
@@ -197,7 +212,8 @@ serve(async (req) => {
               method: 'POST',
               headers: {
                 'Authorization': `Bearer ${resendApiKey.trim()}`,
-                'Content-Type': 'application/json'
+                'Content-Type': 'application/json',
+                'Idempotency-Key': `fechamento-diario-${targetDate}-sandbox-${fallbackEmail}`
               },
               body: JSON.stringify({
                 from: resendFrom,
@@ -240,12 +256,14 @@ serve(async (req) => {
             embeds: [
               {
                 title: `📊 Balanço Geral do Turno (${dataFormatada})`,
-                description: `Aderência operacional final de **${aderencia}%** com **${concluidas}/${totalTarefas}** rotinas cumpridas.`,
-                color: aderencia >= 90 ? 2278750 : aderencia >= 75 ? 16503844 : 15682884,
+                description: totalTarefas > 0
+                  ? `Aderência operacional final de **${aderenciaDisplay}** com **${concluidas}/${totalTarefas}** rotinas cumpridas.`
+                  : 'Sem rotinas registradas para esta data.',
+                color: aderencia === null ? 9807270 : aderencia >= 90 ? 2278750 : aderencia >= 75 ? 16503844 : 15682884,
                 fields: [
-                  { name: '⚡ Aderência', value: `${aderencia}%`, inline: true },
+                  { name: '⚡ Aderência', value: aderenciaDisplay, inline: true },
                   { name: '🔄 WorkDesk (30m)', value: `${rondasCount} rondas`, inline: true },
-                  { name: '⭐ Senso de Dono', value: `${Math.round(sensoNota)}%`, inline: true },
+                  { name: '⭐ Senso de Dono', value: sensoDisplay, inline: true },
                   { name: '📋 Pendências', value: pendentes.length > 0 ? `${pendentes.length} pendência(s)` : 'Nenhuma! 🎉', inline: true },
                   { name: '👤 Fechamento', value: diaria?.gestor_ativo || 'José Carlos', inline: true },
                   { name: '📧 E-mail Entregue', value: emailDispatched ? `Sim (${recipientEmail})` : `Pendente (${recipientEmail})`, inline: true }
