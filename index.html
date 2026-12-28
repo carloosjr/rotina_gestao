@@ -6980,12 +6980,6 @@ END \$\$;
               `Responsável: ${task.resp}. Validar e concluir na trilha de gestão.`
             );
 
-            // Disparo automático no Discord para o responsável da tarefa (5 min de antecedência)
-            if ((discordConfig.autoAlertCritical !== false || discordConfig.autoAlertTasks !== false) && 
-                (discordConfig.mode === 'direct' ? discordConfig.botToken : discordConfig.webhookUrl)) {
-              sendDiscordTaskAlert(task.id, true);
-            }
-
             // Disparo automático no WhatsApp se configurado
             if (whatsappConfig.autoAlertCritical && (task.critical || whatsappConfig.autoAlertAll) && whatsappConfig.apiUrl && whatsappConfig.targetGroup) {
               sendWhatsAppTaskAlert(task.id).catch(() => {});
@@ -7037,18 +7031,9 @@ END \$\$;
               scheduleCloudSync();
               renderLunchRuler();
             }
-
-            // Disparo automático de alerta de desvio no Discord
-            sendDiscordLunchOverdueAlert(item, currentMins - maxTolMins).catch(() => {});
           }
         }
       });
-
-      // Disparo automático de Fechamento Diário às 22:00 (E-mail para jose.carlos e Discord)
-      if (currentMins >= 22 * 60 && !hasSent22hClosingReport) {
-        hasSent22hClosingReport = true;
-        triggerDailyClosingReport(false);
-      }
     }
 
     // Intervalo contínuo para verificação de tarefas críticas
