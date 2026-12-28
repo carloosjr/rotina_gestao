@@ -38,6 +38,16 @@ export function extrairMetricas(texto) {
   }
 }
 
+// Lista "Por colaborador" dos excedidos: posição (01, 02…), nome e quantidade
+function excedidosPorAtendente(linhas) {
+  const inicio = linhas.findIndex((l) => l.toLowerCase() === 'por colaborador')
+  const lista = []
+  for (let i = inicio + 1; inicio >= 0 && /^\d{2}$/.test(linhas[i] ?? '') && /^\d+$/.test(linhas[i + 2] ?? ''); i += 3) {
+    lista.push({ nome: linhas[i + 1], quantidade: Number(linhas[i + 2]) })
+  }
+  return lista
+}
+
 // Mesma ideia para o monitor da TV (a visualização que estiver na tela)
 export function extrairMetricasTv(texto) {
   const linhas = texto.split('\n').map((l) => l.trim()).filter(Boolean)
@@ -58,6 +68,7 @@ export function extrairMetricasTv(texto) {
     fila_no_dia_pct: numero(vizinha('% de fila no dia', 1)),
     maior_espera_fila_s: segundos(vizinha('maior espera na fila', 1)),
     excedidos: numero(vizinha('excedidos', -1)),
+    excedidos_por_atendente: excedidosPorAtendente(linhas),
     em_encerramento: numero(vizinha('em encerramento', -1)),
     online: numero(vizinha('online', -1)),
     em_pausa: numero(vizinha('em pausa', -1)),
