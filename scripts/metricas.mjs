@@ -38,12 +38,19 @@ export function extrairMetricas(texto) {
   }
 }
 
-// Listas da TV em trios: posição (01, 02…), nome e quantidade. `pular` são as linhas de subtítulo
+// Listas numeradas da TV: posição (01, 02…), nome, atendente (só quando há alguém com o
+// cliente agora) e quantidade. `pular` são as linhas de subtítulo
 function listaNumerada(linhas, titulo, pular = 0) {
   const inicio = linhas.findIndex((l) => l.toLowerCase() === titulo)
   const lista = []
-  for (let i = inicio + 1 + pular; inicio >= 0 && /^\d{2}$/.test(linhas[i] ?? '') && /^\d+$/.test(linhas[i + 2] ?? ''); i += 3) {
-    lista.push({ nome: linhas[i + 1], quantidade: Number(linhas[i + 2]) })
+  let i = inicio + 1 + pular
+  while (inicio >= 0 && /^\d{2}$/.test(linhas[i] ?? '')) {
+    const nome = linhas[i + 1]
+    const atendente = /^\d+$/.test(linhas[i + 2] ?? '') ? null : linhas[i + 2]
+    const posicao = atendente ? i + 3 : i + 2
+    if (!/^\d+$/.test(linhas[posicao] ?? '')) break
+    lista.push({ nome, ...(atendente && { atendente }), quantidade: Number(linhas[posicao]) })
+    i = posicao + 1
   }
   return lista
 }
