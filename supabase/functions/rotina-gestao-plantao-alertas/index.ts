@@ -147,7 +147,7 @@ serve(async (req) => {
       }
       // Repetições automáticas não duplicam o que já foi salvo neste horário
       const jaSalvas = r && !corpo.forcar ? await telasSalvas(db, r.desde) : []
-      const NOMES: Record<string, string> = { 'tv-suporte': 'TV · Suporte', 'tv-prime': 'TV · Prime', setor: 'Atendimentos com a tag Plantão · Suporte' }
+      const NOMES: Record<string, string> = { 'tv-suporte': 'TV · Suporte', 'tv-prime': 'TV · Prime', setor: 'Atendimentos com a tag Plantão Noturno' }
       // Seis horas a menos: um disparo atrasado, já de madrugada, ainda é da noite anterior
       const noite = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Fortaleza' }).format(new Date(Date.now() - 6 * 3600_000))
       const imagens: { nome: string; bytes: Uint8Array }[] = []

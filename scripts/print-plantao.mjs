@@ -5,7 +5,7 @@ import { chromium } from 'playwright'
 import { extrairMetricas, extrairMetricasTv } from './metricas.mjs'
 
 const SETOR = 'https://signal-squad-ia-01.hostsoftcom.cloud/softcomhub/sectors/86e29f73-e6bd-4c01-81a7-17e73d602a7d'
-const TAG = 'Plantão · Suporte'
+const TAG = 'Plantão Noturno'
 const FUNCAO = 'https://bzebborrqzvpdmvtieib.supabase.co/functions/v1/rotina-gestao-plantao-alertas'
 const { SOFTCOMHUB_EMAIL, SOFTCOMHUB_SENHA, SOFTCOMHUB_TV_URL, ROTINA_PRINT_SEGREDO } = process.env
 
