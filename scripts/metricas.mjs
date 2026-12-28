@@ -38,11 +38,11 @@ export function extrairMetricas(texto) {
   }
 }
 
-// Lista "Por colaborador" dos excedidos: posição (01, 02…), nome e quantidade
-function excedidosPorAtendente(linhas) {
-  const inicio = linhas.findIndex((l) => l.toLowerCase() === 'por colaborador')
+// Listas da TV em trios: posição (01, 02…), nome e quantidade. `pular` são as linhas de subtítulo
+function listaNumerada(linhas, titulo, pular = 0) {
+  const inicio = linhas.findIndex((l) => l.toLowerCase() === titulo)
   const lista = []
-  for (let i = inicio + 1; inicio >= 0 && /^\d{2}$/.test(linhas[i] ?? '') && /^\d+$/.test(linhas[i + 2] ?? ''); i += 3) {
+  for (let i = inicio + 1 + pular; inicio >= 0 && /^\d{2}$/.test(linhas[i] ?? '') && /^\d+$/.test(linhas[i + 2] ?? ''); i += 3) {
     lista.push({ nome: linhas[i + 1], quantidade: Number(linhas[i + 2]) })
   }
   return lista
@@ -68,7 +68,9 @@ export function extrairMetricasTv(texto) {
     fila_no_dia_pct: numero(vizinha('% de fila no dia', 1)),
     maior_espera_fila_s: segundos(vizinha('maior espera na fila', 1)),
     excedidos: numero(vizinha('excedidos', -1)),
-    excedidos_por_atendente: excedidosPorAtendente(linhas),
+    excedidos_por_atendente: listaNumerada(linhas, 'por colaborador'),
+    // Clientes que mais voltaram hoje (a TV mostra só os primeiros da lista)
+    rechamados: listaNumerada(linhas, 'rechamados', 1),
     em_encerramento: numero(vizinha('em encerramento', -1)),
     online: numero(vizinha('online', -1)),
     em_pausa: numero(vizinha('em pausa', -1)),
