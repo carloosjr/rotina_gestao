@@ -93,17 +93,22 @@ async function vigiarCapturas(db: any, token: string, destino: string) {
   }
 }
 
-// Fechamento: confere os lançamentos da noite 15 minutos depois do fim do turno (22h; quinta e
-// sexta 00h) e manda o resumo por DM, mesmo que ninguém tenha encerrado o plantão no app
+// Fechamento: o responsável encerra no app até as 22h, todos os dias. Às 21h30 ele recebe um
+// lembrete; às 22h15 o resumo vai para o gestor, tenha o plantão sido encerrado ou não
+const APP = 'https://plantao-painel-ten.vercel.app'
+const FECHA_AS = 22 * 60
+
 async function fecharPlantao(db: any, token: string, destino: string) {
   const { data, hora } = agoraLocal()
   const dia = new Date(`${data}T12:00:00Z`)
   if (minutos(hora) < 720) dia.setUTCDate(dia.getUTCDate() - 1)
   const noite = dia.toISOString().slice(0, 10)
   const semana = dia.getUTCDay()
-  const fim = semana === 4 || semana === 5 ? 24 * 60 : 22 * 60
+  const fim = FECHA_AS
   const agora = turno(hora)
-  if (semana === 0 || semana === 6 || !destino || agora < fim + 15 || agora > fim + 90) return
+  const lembrete = agora >= fim - 30 && agora < fim
+  const resumo = agora >= fim + 15 && agora <= fim + 90
+  if (semana === 0 || semana === 6 || (!lembrete && !resumo)) return
 
   const chaveConfig = `plantao_fechamento_${noite}`
   const [diaria, capturas, registro] = await Promise.all([
@@ -129,8 +134,9 @@ async function fecharPlantao(db: any, token: string, destino: string) {
 
   // Um horário conta quando tem a TV e os atendimentos do plantão
   const horarios: Record<number, Set<string>> = {}
+  const horaDe = (c: any) => new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Fortaleza', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(c.capturado_em))
   for (const c of capturas.data || []) {
-    const local = new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Fortaleza', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(c.capturado_em))
+    const local = horaDe(c)
     const h = turno(local) - (turno(local) % 30)
     if (TELAS.includes(c.tela)) (horarios[h] ||= new Set()).add(c.tela)
   }
@@ -138,11 +144,32 @@ async function fecharPlantao(db: any, token: string, destino: string) {
   const completos = Object.entries(horarios).filter(([h, telas]) => Number(h) >= 19 * 60 && Number(h) <= fim && telas.size === TELAS.length).length
   if (completos < esperados) pendencias.push(`Capturas: ${completos} de ${esperados} horários`)
 
-  const tag = (capturas.data || []).filter((c: any) => c.tela === 'setor' && c.metricas?.plantao).at(-1)?.metricas.plantao
+  const tag = (capturas.data || []).filter((c: any) => c.tela === 'setor' && c.metricas?.plantao && turno(horaDe(c)) < fim + 30).at(-1)?.metricas.plantao
   if (tag) {
     const sobra = [['na fila', tag.na_fila], ['no limbo', tag.limbo], ['em andamento', tag.em_andamento]].filter(([, v]) => Number(v) > 0)
     if (sobra.length) pendencias.push(`Sobrou no plantão: ${sobra.map(([n, v]) => `${v} ${n}`).join(', ')}`)
   }
+  if (lembrete) {
+    if (fechado.por) return
+    const { data: conf, error } = await db.from('rotina_operacional_config').select('valor').eq('chave', 'plantao_encarregado').maybeSingle()
+    if (error) throw error
+    const encarregado = conf?.valor
+    if (!encarregado?.id || !await reservar(db, noite, 'lembrete-fechamento')) return
+    // As capturas seguem sozinhas: o lembrete só cobra o que depende de quem está no turno
+    const suas = pendencias.filter((p) => !p.startsWith('Capturas'))
+    try {
+      await enviarDM(token, encarregado.id, [
+        `⏰ **${encarregado.nome}, falta encerrar o plantão até as 22h**`,
+        suas.length ? `Pendências agora:\n${suas.map((p) => `• ${p}`).join('\n')}` : 'Os lançamentos estão em dia. Só falta encerrar.',
+        `Abra ${APP} e clique em **Encerrar plantão**, no fim da tela de Acompanhamento.`,
+      ].join('\n'))
+    } catch (e) {
+      console.error('Lembrete do fechamento:', (e as Error).message)
+      if (destino) await enviarDM(token, destino, `⚠️ Não consegui mandar o lembrete de fechamento para ${encarregado.nome}. Vale avisar por outro canal.`)
+    }
+    return
+  }
+  if (!destino) return
   if (!fechado.por) pendencias.push('Plantão não foi encerrado no app')
 
   if (!await reservar(db, noite, 'fechamento')) return
