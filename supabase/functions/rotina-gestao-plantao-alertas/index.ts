@@ -93,6 +93,76 @@ async function vigiarCapturas(db: any, token: string, destino: string) {
   }
 }
 
+// Fechamento: confere os lançamentos da noite 15 minutos depois do fim do turno (22h; quinta e
+// sexta 00h) e manda o resumo por DM, mesmo que ninguém tenha encerrado o plantão no app
+async function fecharPlantao(db: any, token: string, destino: string) {
+  const { data, hora } = agoraLocal()
+  const dia = new Date(`${data}T12:00:00Z`)
+  if (minutos(hora) < 720) dia.setUTCDate(dia.getUTCDate() - 1)
+  const noite = dia.toISOString().slice(0, 10)
+  const semana = dia.getUTCDay()
+  const fim = semana === 4 || semana === 5 ? 24 * 60 : 22 * 60
+  const agora = turno(hora)
+  if (semana === 0 || semana === 6 || !destino || agora < fim + 15 || agora > fim + 90) return
+
+  const chaveConfig = `plantao_fechamento_${noite}`
+  const [diaria, capturas, registro] = await Promise.all([
+    db.from('rotina_operacional_diaria').select('passagem_plantao').eq('data', noite).maybeSingle(),
+    db.from('rotina_gestao_plantao_capturas').select('tela,capturado_em,metricas').eq('data', noite).order('capturado_em'),
+    db.from('rotina_operacional_config').select('valor').eq('chave', chaveConfig).maybeSingle(),
+  ])
+  const erro = diaria.error || capturas.error || registro.error
+  if (erro) throw erro
+
+  const a = diaria.data?.passagem_plantao?.acompanhamento || {}
+  const fechado = registro.data?.valor || {}
+  const pendencias: string[] = []
+
+  const semEntrada = CANAIS.filter((c) => !a.canaisReal?.[c.id]).map((c) => c.canal)
+  if (semEntrada.length) pendencias.push(`Canais sem horário de entrada: ${semEntrada.join(', ')}`)
+  const abertos = [
+    ...(a.groupLogs || []).filter((g: any) => !g.fim).map((g: any) => g.nome),
+    ...(a.queueLogs || []).filter((f: any) => !f.fim).map((f: any) => `fila com ${f.quantidade}`),
+  ]
+  if (abertos.length) pendencias.push(`Sem horário de fim: ${abertos.join(', ')}`)
+  if (!(a.ligacoes || []).length && !fechado.semLigacoes) pendencias.push('Ligações não informadas (nem como zero)')
+
+  // Um horário conta quando tem a TV e os atendimentos do plantão
+  const horarios: Record<number, Set<string>> = {}
+  for (const c of capturas.data || []) {
+    const local = new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Fortaleza', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(c.capturado_em))
+    const h = turno(local) - (turno(local) % 30)
+    if (TELAS.includes(c.tela)) (horarios[h] ||= new Set()).add(c.tela)
+  }
+  const esperados = (fim - 19 * 60) / 30 + 1
+  const completos = Object.entries(horarios).filter(([h, telas]) => Number(h) >= 19 * 60 && Number(h) <= fim && telas.size === TELAS.length).length
+  if (completos < esperados) pendencias.push(`Capturas: ${completos} de ${esperados} horários`)
+
+  const tag = (capturas.data || []).filter((c: any) => c.tela === 'setor' && c.metricas?.plantao).at(-1)?.metricas.plantao
+  if (tag) {
+    const sobra = [['na fila', tag.na_fila], ['no limbo', tag.limbo], ['em andamento', tag.em_andamento]].filter(([, v]) => Number(v) > 0)
+    if (sobra.length) pendencias.push(`Sobrou no plantão: ${sobra.map(([n, v]) => `${v} ${n}`).join(', ')}`)
+  }
+  if (!fechado.por) pendencias.push('Plantão não foi encerrado no app')
+
+  if (!await reservar(db, noite, 'fechamento')) return
+  try {
+    const { error } = await db.from('rotina_operacional_config').upsert({
+      chave: chaveConfig, valor: { ...fechado, resultado: { pendencias, em: new Date().toISOString() } }, updated_at: new Date().toISOString(),
+    }, { onConflict: 'chave' })
+    if (error) throw error
+    await enviarDM(token, destino, [
+      `🌙 **Fechamento do plantão ${noite.slice(8, 10)}/${noite.slice(5, 7)}**`,
+      pendencias.length ? `⚠️ ${pendencias.length} pendência(s):\n${pendencias.map((p) => `• ${p}`).join('\n')}` : '✅ Todos os lançamentos foram feitos.',
+      fechado.por ? `Encerrado por ${fechado.por}.` : '',
+      fechado.observacao ? `Observação: ${fechado.observacao}` : '',
+    ].filter(Boolean).join('\n'))
+  } catch (e) {
+    await db.from('rotina_gestao_plantao_alertas').delete().eq('data', noite).eq('chave', 'fechamento')
+    throw e
+  }
+}
+
 async function enviarDM(token: string, destinatario: string, texto: string, imagens: { nome: string; bytes: Uint8Array }[] = []) {
   const chamar = async (rota: string, corpo: unknown) => {
     const arquivo = corpo instanceof FormData
@@ -197,6 +267,7 @@ serve(async (req) => {
     }
     // Vale mesmo com os demais alertas desligados; um erro aqui não interrompe os outros
     if (!corpo.simular) await vigiarCapturas(db, token, destino).catch((e) => console.error('Vigia das capturas:', (e as Error).message))
+    if (!corpo.simular) await fecharPlantao(db, token, destino).catch((e) => console.error('Fechamento:', (e as Error).message))
     if (!cfg.alertas.ativo || !destino) return responder({ ok: true, motivo: 'alertas desligados' })
 
     // Data e hora locais; `simular` permite conferir outro momento sem enviar nada
@@ -233,15 +304,6 @@ serve(async (req) => {
     for (const i of abertos) {
       const min = turno(hora) - turno(i.inicio)
       if (min > cfg.limiteMin) alertas.push({ chave: `item:${i.id}`, texto: `⏳ **${i.nome}**: aberto há ${min} min (desde ${i.inicio}).` })
-    }
-    if (agora >= fim) {
-      const semEntrada = CANAIS.filter((c) => !a.canaisReal?.[c.id]).map((c) => c.canal)
-      if (semEntrada.length || abertos.length) {
-        alertas.push({
-          chave: 'fim',
-          texto: `🌙 **Fim do turno com pendências**\n${semEntrada.length ? `Sem entrada: ${semEntrada.join(', ')}.\n` : ''}${abertos.length ? `Sem horário de fim: ${abertos.map((i) => i.nome).join(', ')}.` : ''}`,
-        })
-      }
     }
     if (corpo.simular) return responder({ ok: true, data, hora, alertas })
     if (!alertas.length) return responder({ ok: true, enviados: 0 })
