@@ -95,7 +95,7 @@ async function vigiarCapturas(db: any, token: string, destino: string) {
 
 // Fechamento: o responsável encerra no app até as 22h, todos os dias. Às 21h30 ele recebe um
 // lembrete; às 22h15 o resumo vai para o gestor, tenha o plantão sido encerrado ou não
-const APP = 'https://plantao-painel-ten.vercel.app'
+const APP = 'https://monitorplantaonoturno.vercel.app'
 const FECHA_AS = 22 * 60
 
 async function fecharPlantao(db: any, token: string, destino: string) {
