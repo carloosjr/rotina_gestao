@@ -13954,8 +13954,8 @@ END \$\$;
           ${datas.map(d => `<option value="${d}" ${d === data ? 'selected' : ''}>${spDataBR(d)}/${d.slice(0, 4)}</option>`).join('')}
         </select>
         <div class="sp-tabela"><table>
-          <thead><tr><th>Hora</th><th>Suporte no fluxo</th><th>Suporte na fila</th><th>Suporte excedidos</th><th>Prime no fluxo</th><th>Recebidos no dia</th><th>Plantão em andamento</th><th>Plantão na fila</th></tr></thead>
-          <tbody>${rodadas.map(r => `<tr><td>${hora(r.t)}</td><td>${v(de(r, 'tv-suporte').clientes_no_fluxo)}</td><td>${v(de(r, 'tv-suporte').na_fila)}</td><td>${v(de(r, 'tv-suporte').excedidos)}</td><td>${v(de(r, 'tv-prime').clientes_no_fluxo)}</td><td>${v(de(r, 'setor').geral?.recebidos_hoje)}</td><td>${v(de(r, 'setor').plantao?.em_andamento)}</td><td>${v(de(r, 'setor').plantao?.na_fila)}</td></tr>`).join('')}</tbody>
+          <thead><tr><th>Hora</th><th>Suporte no fluxo</th><th>Suporte na fila</th><th>Suporte excedidos</th><th>Recebidos no dia</th><th>Plantão em andamento</th><th>Plantão na fila</th></tr></thead>
+          <tbody>${rodadas.map(r => `<tr><td>${hora(r.t)}</td><td>${v(de(r, 'tv-suporte').clientes_no_fluxo)}</td><td>${v(de(r, 'tv-suporte').na_fila)}</td><td>${v(de(r, 'tv-suporte').excedidos)}</td><td>${v(de(r, 'setor').geral?.recebidos_hoje)}</td><td>${v(de(r, 'setor').plantao?.em_andamento)}</td><td>${v(de(r, 'setor').plantao?.na_fila)}</td></tr>`).join('')}</tbody>
         </table></div>
         ${[...rodadas].reverse().map(r => `
           <h4>${hora(r.t)}</h4>

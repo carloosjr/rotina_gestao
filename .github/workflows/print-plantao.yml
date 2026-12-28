@@ -31,7 +31,7 @@ jobs:
           ROTINA_PRINT_SEGREDO: ${{ secrets.ROTINA_PRINT_SEGREDO }}
           FORCAR: ${{ inputs.forcar }}
         run: |
-          telas='tv-suporte,tv-prime,setor'
+          telas='tv-suporte,setor'
           if [ "$FORCAR" != "true" ]; then
             # Se a consulta falhar, captura tudo (a função descarta o que for repetido)
             if resposta=$(curl -sf --retry 4 --retry-all-errors --max-time 30 -X POST \

@@ -9,7 +9,8 @@ const TAG = 'Plantão Noturno'
 const FUNCAO = 'https://bzebborrqzvpdmvtieib.supabase.co/functions/v1/rotina-gestao-plantao-alertas'
 const { SOFTCOMHUB_EMAIL, SOFTCOMHUB_SENHA, SOFTCOMHUB_TV_URL, ROTINA_PRINT_SEGREDO } = process.env
 
-const TODAS = ['tv-suporte', 'tv-prime', 'setor']
+// À noite a fila é única (Suporte e Prime juntos), então só a TV do Suporte é capturada
+const TODAS = ['tv-suporte', 'setor']
 const pedidas = (process.env.TELAS || '').split(',').filter((t) => TODAS.includes(t))
 const TELAS = pedidas.length ? pedidas : TODAS
 const FORCAR = process.env.FORCAR === 'true'
@@ -33,7 +34,7 @@ function falhou(telas, erro) {
 async function monitorDaTv() {
   const pagina = await navegador.newPage({ viewport: { width: 1600, height: 900 }, locale: 'pt-BR', timezoneId: 'America/Fortaleza' })
   await pagina.goto(SOFTCOMHUB_TV_URL, { waitUntil: 'domcontentloaded' })
-  for (const [fila, tela] of [['Suporte', 'tv-suporte'], ['Prime', 'tv-prime']]) {
+  for (const [fila, tela] of [['Suporte', 'tv-suporte']]) {
     if (!falta(tela)) continue
     try {
       const titulo = pagina.locator('h1:visible', { hasText: new RegExp(`^${fila}$`) })
@@ -81,7 +82,7 @@ for (let tentativa = 1; tentativa <= TENTATIVAS && TELAS.some(falta); tentativa+
   // Navegador novo a cada tentativa, para não herdar uma sessão travada
   try {
     navegador = await chromium.launch()
-    if (falta('tv-suporte') || falta('tv-prime')) await monitorDaTv().catch((erro) => falhou(['tv'], erro))
+    if (falta('tv-suporte')) await monitorDaTv().catch((erro) => falhou(['tv'], erro))
     if (falta('setor')) await atendimentosDoPlantao(tentativa === TENTATIVAS).catch((erro) => falhou(['setor'], erro))
   } catch (erro) {
     falhou(TELAS.filter(falta), erro)

@@ -19,7 +19,7 @@ const responder = (corpo: unknown, status = 200) =>
   new Response(JSON.stringify(corpo), { status, headers: { 'Content-Type': 'application/json' } })
 
 // Capturas: uma rodada a cada 30 minutos, das 19:00 às 22:00, de segunda a sexta
-const TELAS = ['tv-suporte', 'tv-prime', 'setor']
+const TELAS = ['tv-suporte', 'setor']
 const WORKFLOW = 'https://api.github.com/repos/carloosjr/rotina_gestao/actions/workflows/print-plantao.yml/dispatches'
 
 function agoraLocal() {
