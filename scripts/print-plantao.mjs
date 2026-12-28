@@ -9,9 +9,16 @@ const TAG = 'Plantão · Suporte'
 const FUNCAO = 'https://bzebborrqzvpdmvtieib.supabase.co/functions/v1/rotina-gestao-plantao-alertas'
 const { SOFTCOMHUB_EMAIL, SOFTCOMHUB_SENHA, SOFTCOMHUB_TV_URL, ROTINA_PRINT_SEGREDO } = process.env
 
+const TODAS = ['tv-suporte', 'tv-prime', 'setor']
+const pedidas = (process.env.TELAS || '').split(',').filter((t) => TODAS.includes(t))
+const TELAS = pedidas.length ? pedidas : TODAS
+const FORCAR = process.env.FORCAR === 'true'
+const TENTATIVAS = 3
+
 const capturas = []
-const falhas = []
 let navegador
+const falta = (tela) => TELAS.includes(tela) && !capturas.some((c) => c.tela === tela)
+const esperar = (ms) => new Promise((ok) => setTimeout(ok, ms))
 
 async function capturar(pagina, tela, dados, opcoes) {
   const imagem = await pagina.screenshot({ type: 'jpeg', quality: 80, ...opcoes })
@@ -20,7 +27,6 @@ async function capturar(pagina, tela, dados, opcoes) {
 
 // Só o nome do erro vai para o registro: a mensagem pode conter o link ou texto da tela
 function falhou(telas, erro) {
-  falhas.push(...telas)
   console.error(`Falhou: ${telas.join(', ')} (${erro.name}).`)
 }
 
@@ -28,6 +34,7 @@ async function monitorDaTv() {
   const pagina = await navegador.newPage({ viewport: { width: 1600, height: 900 }, locale: 'pt-BR', timezoneId: 'America/Fortaleza' })
   await pagina.goto(SOFTCOMHUB_TV_URL, { waitUntil: 'domcontentloaded' })
   for (const [fila, tela] of [['Suporte', 'tv-suporte'], ['Prime', 'tv-prime']]) {
+    if (!falta(tela)) continue
     try {
       const titulo = pagina.locator('h1:visible', { hasText: new RegExp(`^${fila}$`) })
       await titulo.or(pagina.locator('h1:visible').first()).first().waitFor({ timeout: 30000 })
@@ -49,7 +56,7 @@ async function monitorDaTv() {
   await pagina.close()
 }
 
-async function atendimentosDoPlantao() {
+async function atendimentosDoPlantao(ultima) {
   const pagina = await navegador.newPage({ viewport: { width: 1600, height: 2000 }, locale: 'pt-BR', timezoneId: 'America/Fortaleza' })
   await pagina.goto(SETOR, { waitUntil: 'domcontentloaded' })
   await pagina.fill('input[name="email"]', SOFTCOMHUB_EMAIL)
@@ -63,23 +70,49 @@ async function atendimentosDoPlantao() {
   await pagina.waitForTimeout(5000) // a tela é atualizada ao vivo, então não há "rede ociosa" para esperar
 
   const texto = await pagina.locator('main').innerText()
-  await capturar(pagina, 'setor', { texto, metricas: extrairMetricas(texto) }, { fullPage: true })
+  const metricas = extrairMetricas(texto)
+  // Tela ainda sem números: tenta de novo; na última, guarda a imagem assim mesmo
+  if (!ultima && Object.values(metricas.plantao).every((v) => v === null)) throw new Error('tela incompleta')
+  await capturar(pagina, 'setor', { texto, metricas }, { fullPage: true })
 }
 
-try {
-  navegador = await chromium.launch()
-  await monitorDaTv().catch((erro) => falhou(['tv-suporte', 'tv-prime'], erro))
-  await atendimentosDoPlantao().catch((erro) => falhou(['setor'], erro))
-} catch (erro) {
-  falhou(['tv-suporte', 'tv-prime', 'setor'], erro)
-} finally {
-  await navegador?.close()
+for (let tentativa = 1; tentativa <= TENTATIVAS && TELAS.some(falta); tentativa++) {
+  if (tentativa > 1) await esperar(tentativa * 5000)
+  // Navegador novo a cada tentativa, para não herdar uma sessão travada
+  try {
+    navegador = await chromium.launch()
+    if (falta('tv-suporte') || falta('tv-prime')) await monitorDaTv().catch((erro) => falhou(['tv'], erro))
+    if (falta('setor')) await atendimentosDoPlantao(tentativa === TENTATIVAS).catch((erro) => falhou(['setor'], erro))
+  } catch (erro) {
+    falhou(TELAS.filter(falta), erro)
+  } finally {
+    await navegador?.close().catch(() => {})
+  }
 }
 
-const resposta = await fetch(FUNCAO, {
-  method: 'POST',
-  headers: { 'Content-Type': 'application/json', 'x-segredo': ROTINA_PRINT_SEGREDO },
-  body: JSON.stringify({ capturas, falhas }),
-})
-console.log(`${capturas.length} captura(s), ${falhas.length} falha(s), envio ${resposta.status}.`)
-if (!resposta.ok || falhas.length) process.exitCode = 1
+// O envio também é repetido; a função ignora o que já tiver sido salvo
+async function enviar(corpo) {
+  for (let tentativa = 1; tentativa <= 5; tentativa++) {
+    try {
+      const resposta = await fetch(FUNCAO, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-segredo': ROTINA_PRINT_SEGREDO },
+        body: JSON.stringify({ ...corpo, forcar: corpo.forcar && tentativa === 1 }),
+        signal: AbortSignal.timeout(90000),
+      })
+      const dados = await resposta.json().catch(() => ({}))
+      console.log(`Envio ${tentativa}: ${resposta.status}.`)
+      if (resposta.ok) return dados.dm !== false
+    } catch (erro) {
+      console.log(`Envio ${tentativa}: ${erro.name}.`)
+    }
+    await esperar(tentativa * 5000)
+  }
+  return false
+}
+
+const falhas = TELAS.filter(falta)
+// Na repetição do envio não se força, para não duplicar o que a primeira já gravou
+const enviado = await enviar({ capturas, falhas, forcar: FORCAR })
+console.log(`${capturas.length} captura(s), ${falhas.length} falha(s), envio ${enviado ? 'ok' : 'com erro'}.`)
+if (!enviado || falhas.length) process.exitCode = 1

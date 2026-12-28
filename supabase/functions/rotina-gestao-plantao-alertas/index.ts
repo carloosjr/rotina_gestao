@@ -18,16 +18,89 @@ const turno = (h: string) => { const m = minutos(h); return m < 720 ? m + 1440 :
 const responder = (corpo: unknown, status = 200) =>
   new Response(JSON.stringify(corpo), { status, headers: { 'Content-Type': 'application/json' } })
 
+// Capturas: uma rodada a cada 30 minutos, das 19:00 às 22:00, de segunda a sexta
+const TELAS = ['tv-suporte', 'tv-prime', 'setor']
+const WORKFLOW = 'https://api.github.com/repos/carloosjr/rotina_gestao/actions/workflows/print-plantao.yml/dispatches'
+
+function agoraLocal() {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Fortaleza', year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).formatToParts(new Date()).map((x) => [x.type, x.value]))
+  return { data: `${p.year}-${p.month}-${p.day}`, hora: `${p.hour}:${p.minute}` }
+}
+
+// Horário de captura em andamento (o das 22:00 aceita atraso até 22:29); null fora da janela
+function rodada(data: string, hora: string) {
+  const semana = new Date(`${data}T12:00:00Z`).getUTCDay()
+  const agora = minutos(hora)
+  if (semana === 0 || semana === 6 || agora < 19 * 60 || agora >= 22 * 60 + 30) return null
+  const inicio = agora - (agora % 30)
+  const rotulo = `${String(Math.floor(inicio / 60)).padStart(2, '0')}:${String(inicio % 60).padStart(2, '0')}`
+  return { rotulo, passados: agora - inicio, desde: `${data}T${rotulo}:00-03:00` }
+}
+
+async function telasSalvas(db: any, desde: string): Promise<string[]> {
+  const { data, error } = await db.from('rotina_gestao_plantao_capturas').select('tela').gte('capturado_em', desde)
+  if (error) throw error
+  return (data || []).map((x: any) => x.tela)
+}
+
+// Reserva uma ação para acontecer uma vez só
+async function reservar(db: any, data: string, chave: string) {
+  const { data: novos, error } = await db.from('rotina_gestao_plantao_alertas')
+    .upsert([{ data, chave }], { onConflict: 'data,chave', ignoreDuplicates: true }).select('chave')
+  if (error) throw error
+  return !!novos?.length
+}
+
+// Rodada incompleta: pede nova execução ao GitHub a cada 10 minutos e avisa depois de 15
+async function vigiarCapturas(db: any, token: string, destino: string) {
+  const { data, hora } = agoraLocal()
+  const r = rodada(data, hora)
+  if (!r) return
+  const salvas = await telasSalvas(db, r.desde)
+  const faltam = TELAS.filter((t) => !salvas.includes(t))
+  if (!faltam.length) return
+
+  const github = Deno.env.get('ROTINA_GITHUB_TOKEN')
+  const chave = `print-disparo:${r.rotulo}:${Math.floor(r.passados / 10)}`
+  if (github && await reservar(db, data, chave)) {
+    const resposta = await fetch(WORKFLOW, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${github}`, Accept: 'application/vnd.github+json', 'User-Agent': 'rotina-gestao' },
+      body: JSON.stringify({ ref: 'main', inputs: { forcar: 'false' } }),
+    })
+    if (!resposta.ok) {
+      console.error('Disparo da captura recusado:', resposta.status, await resposta.text())
+      await db.from('rotina_gestao_plantao_alertas').delete().eq('data', data).eq('chave', chave)
+    }
+  }
+
+  const aviso = `print-falta:${r.rotulo}`
+  if (r.passados >= 15 && destino && await reservar(db, data, aviso)) {
+    try {
+      await enviarDM(token, destino, `🚨 **Captura das ${r.rotulo} não chegou**\nFaltam: ${faltam.join(', ')}.\nDisparo manual: https://github.com/carloosjr/rotina_gestao/actions/workflows/print-plantao.yml`)
+    } catch (e) {
+      await db.from('rotina_gestao_plantao_alertas').delete().eq('data', data).eq('chave', aviso)
+      throw e
+    }
+  }
+}
+
 async function enviarDM(token: string, destinatario: string, texto: string, imagens: { nome: string; bytes: Uint8Array }[] = []) {
   const chamar = async (rota: string, corpo: unknown) => {
     const arquivo = corpo instanceof FormData
-    const r = await fetch(`https://discord.com/api/v10${rota}`, {
-      method: 'POST',
-      headers: { Authorization: `Bot ${token}`, ...(arquivo ? {} : { 'Content-Type': 'application/json' }) },
-      body: arquivo ? corpo : JSON.stringify(corpo),
-    })
-    if (!r.ok) throw new Error(`Discord ${r.status}: ${await r.text()}`)
-    return r.json()
+    for (let tentativa = 1; ; tentativa++) {
+      const r = await fetch(`https://discord.com/api/v10${rota}`, {
+        method: 'POST',
+        headers: { Authorization: `Bot ${token}`, ...(arquivo ? {} : { 'Content-Type': 'application/json' }) },
+        body: arquivo ? corpo : JSON.stringify(corpo),
+      })
+      if (r.ok) return r.json()
+      if (tentativa >= 3 || (r.status !== 429 && r.status < 500)) throw new Error(`Discord ${r.status}: ${await r.text()}`)
+      await new Promise((ok) => setTimeout(ok, tentativa * 2000))
+    }
   }
   const dm = await chamar('/users/@me/channels', { recipient_id: destinatario })
   const pessoa = dm.recipients?.[0]
@@ -65,6 +138,15 @@ serve(async (req) => {
     const destino = String(cfg.alertas.destinatario || '').trim()
 
     if (doPrint) {
+      const agora = agoraLocal()
+      const r = rodada(agora.data, agora.hora)
+      // Consulta do GitHub antes de abrir o navegador: o que ainda falta neste horário
+      if (corpo.pendentes) {
+        const salvas = r ? await telasSalvas(db, r.desde) : TELAS
+        return responder({ telas: TELAS.filter((t) => !salvas.includes(t)).join(',') })
+      }
+      // Repetições automáticas não duplicam o que já foi salvo neste horário
+      const jaSalvas = r && !corpo.forcar ? await telasSalvas(db, r.desde) : []
       const NOMES: Record<string, string> = { 'tv-suporte': 'TV · Suporte', 'tv-prime': 'TV · Prime', setor: 'Atendimentos com a tag Plantão · Suporte' }
       // Seis horas a menos: um disparo atrasado, já de madrugada, ainda é da noite anterior
       const noite = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Fortaleza' }).format(new Date(Date.now() - 6 * 3600_000))
@@ -72,7 +154,7 @@ serve(async (req) => {
       const salvos: string[] = []
       const naoSalvas: string[] = []
 
-      for (const c of (corpo.capturas || []).filter((x: any) => NOMES[x.tela])) {
+      for (const c of (corpo.capturas || []).filter((x: any) => NOMES[x.tela] && !jaSalvas.includes(x.tela))) {
         const bytes = Uint8Array.from(atob(c.imagem), (ch) => ch.charCodeAt(0))
         imagens.push({ nome: c.tela, bytes })
         try {
@@ -90,21 +172,26 @@ serve(async (req) => {
         }
       }
 
-      const falhas = (corpo.falhas || []).filter((t: string) => NOMES[t]).map((t: string) => NOMES[t])
+      const falhas = (corpo.falhas || []).filter((t: string) => NOMES[t] && !jaSalvas.includes(t)).map((t: string) => NOMES[t])
       const horaLocal = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Fortaleza', hour: '2-digit', minute: '2-digit' }).format(new Date())
+      if (!imagens.length && !falhas.length) return responder({ ok: true, salvos, repetido: true })
+      // Falha na DM não desfaz o que foi salvo; a execução fica marcada como erro no GitHub
+      let dm = true
       await enviarDM(token, destino, [
         `📸 **Plantão às ${horaLocal}**`,
         imagens.map((x) => NOMES[x.nome]).join(' | '),
         falhas.length ? `⚠️ Não consegui capturar: ${falhas.join(', ')}. Veja a execução em Actions no GitHub.` : '',
         naoSalvas.length ? `⚠️ Não salvou no banco: ${naoSalvas.join(', ')}.` : '',
-      ].filter(Boolean).join('\n'), imagens)
-      return responder({ ok: !naoSalvas.length, salvos }, naoSalvas.length ? 500 : 200)
+      ].filter(Boolean).join('\n'), imagens).catch((e) => { dm = false; console.error('DM da captura:', (e as Error).message) })
+      return responder({ ok: !naoSalvas.length, salvos, dm }, naoSalvas.length ? 500 : 200)
     }
 
     if (corpo.teste) {
       const envio = await enviarDM(token, destino, '✅ Teste dos alertas do plantão noturno. Os avisos vão chegar por aqui, de segunda a sexta.')
       return responder({ ok: true, teste: true, ...envio })
     }
+    // Vale mesmo com os demais alertas desligados; um erro aqui não interrompe os outros
+    if (!corpo.simular) await vigiarCapturas(db, token, destino).catch((e) => console.error('Vigia das capturas:', (e as Error).message))
     if (!cfg.alertas.ativo || !destino) return responder({ ok: true, motivo: 'alertas desligados' })
 
     // Data e hora locais; `simular` permite conferir outro momento sem enviar nada
