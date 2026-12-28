@@ -18,7 +18,7 @@ const turno = (h: string) => { const m = minutos(h); return m < 720 ? m + 1440 :
 const responder = (corpo: unknown, status = 200) =>
   new Response(JSON.stringify(corpo), { status, headers: { 'Content-Type': 'application/json' } })
 
-// Capturas: uma rodada a cada 30 minutos, das 19:00 às 22:00, de segunda a sexta
+// Capturas: uma rodada a cada 30 minutos, de segunda a sexta
 const TELAS = ['tv-suporte', 'setor']
 const WORKFLOW = 'https://api.github.com/repos/carloosjr/rotina_gestao/actions/workflows/print-plantao.yml/dispatches'
 
@@ -30,14 +30,18 @@ function agoraLocal() {
   return { data: `${p.year}-${p.month}-${p.day}`, hora: `${p.hour}:${p.minute}` }
 }
 
-// Horário de captura em andamento (o das 22:00 aceita atraso até 22:29); null fora da janela
+// Horário de captura em andamento; null fora da janela. Vai das 19:00 às 22:00, e às quintas e
+// sextas até 00:00. O último horário aceita atraso de 29 minutos. `noite` é a data do plantão
 function rodada(data: string, hora: string) {
-  const semana = new Date(`${data}T12:00:00Z`).getUTCDay()
-  const agora = minutos(hora)
-  if (semana === 0 || semana === 6 || agora < 19 * 60 || agora >= 22 * 60 + 30) return null
+  const agora = turno(hora)
+  const dia = new Date(`${data}T12:00:00Z`)
+  if (minutos(hora) < 720) dia.setUTCDate(dia.getUTCDate() - 1) // depois da meia-noite, ainda é a noite anterior
+  const semana = dia.getUTCDay()
+  const ultimo = semana === 4 || semana === 5 ? 24 * 60 : 22 * 60
+  if (semana === 0 || semana === 6 || agora < 19 * 60 || agora >= ultimo + 30) return null
   const inicio = agora - (agora % 30)
-  const rotulo = `${String(Math.floor(inicio / 60)).padStart(2, '0')}:${String(inicio % 60).padStart(2, '0')}`
-  return { rotulo, passados: agora - inicio, desde: `${data}T${rotulo}:00-03:00` }
+  const rotulo = `${String(Math.floor(inicio / 60) % 24).padStart(2, '0')}:${String(inicio % 60).padStart(2, '0')}`
+  return { noite: dia.toISOString().slice(0, 10), rotulo, passados: agora - inicio, desde: `${data}T${rotulo}:00-03:00` }
 }
 
 async function telasSalvas(db: any, desde: string): Promise<string[]> {
@@ -59,13 +63,14 @@ async function vigiarCapturas(db: any, token: string, destino: string) {
   const { data, hora } = agoraLocal()
   const r = rodada(data, hora)
   if (!r) return
+  const noite = r.noite
   const salvas = await telasSalvas(db, r.desde)
   const faltam = TELAS.filter((t) => !salvas.includes(t))
   if (!faltam.length) return
 
   const github = Deno.env.get('ROTINA_GITHUB_TOKEN')
   const chave = `print-disparo:${r.rotulo}:${Math.floor(r.passados / 10)}`
-  if (github && await reservar(db, data, chave)) {
+  if (github && await reservar(db, noite, chave)) {
     const resposta = await fetch(WORKFLOW, {
       method: 'POST',
       headers: { Authorization: `Bearer ${github}`, Accept: 'application/vnd.github+json', 'User-Agent': 'rotina-gestao' },
@@ -73,16 +78,16 @@ async function vigiarCapturas(db: any, token: string, destino: string) {
     })
     if (!resposta.ok) {
       console.error('Disparo da captura recusado:', resposta.status, await resposta.text())
-      await db.from('rotina_gestao_plantao_alertas').delete().eq('data', data).eq('chave', chave)
+      await db.from('rotina_gestao_plantao_alertas').delete().eq('data', noite).eq('chave', chave)
     }
   }
 
   const aviso = `print-falta:${r.rotulo}`
-  if (r.passados >= 15 && destino && await reservar(db, data, aviso)) {
+  if (r.passados >= 15 && destino && await reservar(db, noite, aviso)) {
     try {
       await enviarDM(token, destino, `🚨 **Captura das ${r.rotulo} não chegou**\nFaltam: ${faltam.join(', ')}.\nDisparo manual: https://github.com/carloosjr/rotina_gestao/actions/workflows/print-plantao.yml`)
     } catch (e) {
-      await db.from('rotina_gestao_plantao_alertas').delete().eq('data', data).eq('chave', aviso)
+      await db.from('rotina_gestao_plantao_alertas').delete().eq('data', noite).eq('chave', aviso)
       throw e
     }
   }

@@ -1,12 +1,16 @@
-name: Capturas do plantão (19h às 22h, de 30 em 30 min)
+name: Capturas do plantão (a cada 30 min; quinta e sexta até 00h)
 
 on:
   schedule:
     # Uma chance a cada 10 minutos: se o horário de 30 min já foi capturado, sai sem fazer nada.
+    # Quinta e sexta seguem até 00:29 (linhas com os dias 5,6 em UTC).
     # Segunda a sexta, 19:00 às 22:29 de Brasília (UTC-3); depois das 21h já é o dia seguinte em UTC.
     - cron: '2-52/10 22,23 * * 1-5'
     - cron: '2-52/10 0 * * 2-6'
     - cron: '2,12,22 1 * * 2-6'
+    - cron: '32-52/10 1 * * 5,6'
+    - cron: '2-52/10 2 * * 5,6'
+    - cron: '2,12,22 3 * * 5,6'
   workflow_dispatch:
     inputs:
       forcar:
