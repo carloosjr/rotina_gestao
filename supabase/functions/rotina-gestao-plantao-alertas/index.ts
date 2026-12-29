@@ -123,8 +123,10 @@ async function fecharPlantao(db: any, token: string, destino: string) {
   const fechado = registro.data?.valor || {}
   const pendencias: string[] = []
 
-  const semEntrada = CANAIS.filter((c) => !a.canaisReal?.[c.id]).map((c) => c.canal)
-  if (semEntrada.length) pendencias.push(`Canais sem horário de entrada: ${semEntrada.join(', ')}`)
+  // O horário real só é lançado quando há atraso: em branco quer dizer no horário
+  const atrasos = CANAIS.filter((c) => a.canaisReal?.[c.id] && turno(a.canaisReal[c.id]) > turno(c.previsto))
+    .map((c) => `${c.canal} ${turno(a.canaisReal[c.id]) - turno(c.previsto)} min`)
+  if (atrasos.length) pendencias.push(`Canais com atraso: ${atrasos.join(', ')}`)
   const abertos = [
     ...(a.groupLogs || []).filter((g: any) => !g.fim).map((g: any) => g.nome),
     ...(a.queueLogs || []).filter((f: any) => !f.fim).map((f: any) => `fila com ${f.quantidade}`),
@@ -321,13 +323,6 @@ serve(async (req) => {
     ]
 
     const alertas: { chave: string; texto: string }[] = []
-    if (agora <= fim) {
-      for (const c of CANAIS) {
-        if (!a.canaisReal?.[c.id] && agora >= minutos(c.previsto) + cfg.toleranciaMin) {
-          alertas.push({ chave: `canal:${c.id}`, texto: `🔴 **${c.canal}**: ninguém registrou entrada (previsto ${c.previsto}).` })
-        }
-      }
-    }
     for (const i of abertos) {
       const min = turno(hora) - turno(i.inicio)
       if (min > cfg.limiteMin) alertas.push({ chave: `item:${i.id}`, texto: `⏳ **${i.nome}**: aberto há ${min} min (desde ${i.inicio}).` })
