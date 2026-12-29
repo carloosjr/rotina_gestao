@@ -2,10 +2,11 @@
 // A função do Supabase salva no banco e envia por DM. O repositório é público: o link
 // da TV vem de um secret e nada da tela é gravado em disco, artefato ou registro.
 import { chromium } from 'playwright'
-import { extrairMetricas, extrairMetricasTv } from './metricas.mjs'
+import { extrairDesempenho, extrairMetricas, extrairMetricasTv, extrairSemMdm } from './metricas.mjs'
 
 const SETOR = 'https://signal-squad-ia-01.hostsoftcom.cloud/softcomhub/sectors/86e29f73-e6bd-4c01-81a7-17e73d602a7d'
 const TAG = 'Plantão Noturno'
+const SUBSETOR = '82d030d1-879f-4506-b0fb-3f6a36a3aeb9' // Suporte, no filtro do relatório
 const FUNCAO = 'https://bzebborrqzvpdmvtieib.supabase.co/functions/v1/rotina-gestao-plantao-alertas'
 const { SOFTCOMHUB_EMAIL, SOFTCOMHUB_SENHA, SOFTCOMHUB_TV_URL, ROTINA_PRINT_SEGREDO } = process.env
 
@@ -57,6 +58,53 @@ async function monitorDaTv() {
   await pagina.close()
 }
 
+// Desempenho por atendente da noite, do relatório do setor (acumulado desde as 19h)
+async function desempenho(pagina) {
+  // Seis horas a menos: de madrugada ainda é a noite anterior
+  const noite = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Fortaleza' }).format(new Date(Date.now() - 6 * 3600_000))
+  // Quinta e sexta o plantão vai até a meia-noite
+  const fim = [4, 5].includes(new Date(`${noite}T12:00:00Z`).getUTCDay()) ? '23:59' : '22:00'
+  const filtros = new URLSearchParams({ reportFrom: noite, reportTo: noite, reportStartTime: '19:00', reportEndTime: fim, reportSubset: SUBSETOR })
+  await pagina.goto(`${SETOR}?${filtros}`, { waitUntil: 'domcontentloaded' })
+  await pagina.getByText('Desempenho da equipe', { exact: true }).click({ timeout: 30000 })
+  // Só gera depois que os filtros do link forem aplicados
+  await pagina.locator('button[aria-haspopup="listbox"]', { hasText: 'Suporte' }).first().waitFor({ timeout: 60000 })
+  await pagina.getByRole('button', { name: 'Gerar Relatórios' }).click()
+  const tabela = pagina.locator('table', { hasText: 'Atendidos/dia' }).first()
+  await tabela.waitFor({ timeout: 60000 })
+  const linhas = await tabela.evaluate((t) => [...t.rows].map((r) => [...r.cells].map((c) => c.innerText.trim())))
+  const lista = extrairDesempenho(linhas)
+  if (!lista) throw new Error('tabela diferente do esperado')
+  for (const atendente of lista) {
+    try {
+      atendente.sem_mdm = extrairSemMdm(await semMdm(pagina, tabela, atendente.nome), '19:00', fim)
+    } catch (erro) {
+      falhou(['sem MDM de um atendente'], erro) // sem o nome: o registro é público
+      await pagina.keyboard.press('Escape')
+    }
+  }
+  return lista
+}
+
+// Abre a janela pelo número da coluna "Sem MDM" e lê todas as páginas
+async function semMdm(pagina, tabela, nome) {
+  const numero = tabela.getByRole('button', { name: new RegExp(`sem MDM de ${nome.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`) })
+  if (!(await numero.count())) return [] // zero não é clicável
+  await numero.click()
+  const janela = pagina.locator('dialog[open]')
+  const linhas = []
+  const proxima = janela.getByRole('button', { name: 'Próxima' })
+  for (let n = 0; n < 20; n++) {
+    await janela.locator('tbody tr', { hasText: /\d\d:\d\d/ }).first().waitFor({ timeout: 30000 })
+    linhas.push(...(await janela.locator('tbody tr').evaluateAll((trs) => trs.map((r) => [...r.cells].map((c) => c.innerText.trim())))))
+    if (!(await proxima.isEnabled())) break
+    await proxima.click()
+    await pagina.waitForTimeout(1500)
+  }
+  await janela.getByRole('button', { name: 'Fechar' }).last().click()
+  return linhas
+}
+
 async function atendimentosDoPlantao(ultima) {
   const pagina = await navegador.newPage({ viewport: { width: 1600, height: 2000 }, locale: 'pt-BR', timezoneId: 'America/Fortaleza' })
   await pagina.goto(SETOR, { waitUntil: 'domcontentloaded' })
@@ -75,6 +123,12 @@ async function atendimentosDoPlantao(ultima) {
   // Tela ainda sem números: tenta de novo; na última, guarda a imagem assim mesmo
   if (!ultima && Object.values(metricas.plantao).every((v) => v === null)) throw new Error('tela incompleta')
   await capturar(pagina, 'setor', { texto, metricas }, { fullPage: true })
+  // Depois da imagem: se o relatório falhar, a captura do setor continua valendo
+  try {
+    metricas.desempenho = await desempenho(pagina)
+  } catch (erro) {
+    falhou(['desempenho por atendente'], erro)
+  }
 }
 
 for (let tentativa = 1; tentativa <= TENTATIVAS && TELAS.some(falta); tentativa++) {

@@ -38,6 +38,35 @@ export function extrairMetricas(texto) {
   }
 }
 
+// Tabela "Desempenho por atendente" do relatório: a primeira linha é o cabeçalho.
+// Devolve null se a tabela não tiver as colunas esperadas
+export function extrairDesempenho(linhas) {
+  const [cabecalho = [], ...corpo] = linhas
+  const colunas = ['Atendente', 'Atendidos', 'Finalizados', 'TMA', 'TPR'].map((c) => cabecalho.indexOf(c))
+  if (colunas.includes(-1)) return null
+  const numero = (v) => (/^\d+$/.test(v ?? '') ? Number(v) : null)
+  // "1h 2min", "27min", "38s" → segundos; "—" → null
+  const segundos = (v) => {
+    const partes = [...String(v ?? '').matchAll(/(\d+)\s*(h|min|s)/g)]
+    return partes.length ? partes.reduce((t, [, n, u]) => t + n * { h: 3600, min: 60, s: 1 }[u], 0) : null
+  }
+  return corpo
+    .map((l) => colunas.map((i) => l[i]?.trim()))
+    .filter(([nome]) => nome && !/^consolidado/i.test(nome))
+    .map(([nome, atendidos, finalizados, tma, tpr]) => ({
+      nome, atendidos: numero(atendidos), finalizados: numero(finalizados), tma_s: segundos(tma), tpr_s: segundos(tpr),
+    }))
+}
+
+// Janela "Sem MDM" de um atendente: linhas [data e hora, ticket, cliente, motivo]. O relatório
+// ignora o filtro de horário nessa lista, então aqui fica só o que foi encerrado entre início e fim
+export function extrairSemMdm(linhas, inicio, fim) {
+  return linhas.flatMap(([quando, ticket, cliente, motivo]) => {
+    const hora = /(\d\d:\d\d)\s*$/.exec(quando ?? '')?.[1]
+    return hora && hora >= inicio && hora <= fim ? [{ hora, ticket, cliente, motivo }] : []
+  })
+}
+
 // Listas numeradas da TV: posição (01, 02…), nome, atendente (só quando há alguém com o
 // cliente agora) e quantidade. `pular` são as linhas de subtítulo
 function listaNumerada(linhas, titulo, pular = 0) {
