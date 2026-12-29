@@ -146,12 +146,13 @@ async function fecharPlantao(db: any, token: string, destino: string) {
   const completos = Object.entries(horarios).filter(([h, telas]) => Number(h) >= 19 * 60 && Number(h) <= fim && telas.size === TELAS.length).length
   if (completos < esperados) pendencias.push(`Capturas: ${completos} de ${esperados} horários`)
 
-  const tag = (capturas.data || []).filter((c: any) => c.tela === 'setor' && c.metricas?.plantao && turno(horaDe(c)) < fim + 30).at(-1)?.metricas.plantao
+  const tag = (capturas.data || []).filter((c: any) => c.tela === 'setor' && c.metricas?.plantao && turno(horaDe(c)) < fim + 30).at(-1)
   // Só informa: não é pendência nem entra na saúde do plantão
   let naTag = ''
   if (tag) {
-    const sobra = [['na fila', tag.na_fila], ['no limbo', tag.limbo], ['em andamento', tag.em_andamento]].filter(([, v]) => Number(v) > 0)
-    if (sobra.length) naTag = `ℹ️ Na tag Plantão Noturno: ${sobra.map(([n, v]) => `${v} ${n}`).join(', ')}`
+    const quando = turno(horaDe(tag)) >= fim ? 'depois do encerramento das 22h' : 'antes do encerramento'
+    const sobra = [['na fila', tag.metricas.plantao.na_fila], ['no limbo', tag.metricas.plantao.limbo], ['em andamento', tag.metricas.plantao.em_andamento]].filter(([, v]) => Number(v) > 0)
+    if (sobra.length) naTag = `ℹ️ Na tag Plantão Noturno ${quando} (captura das ${horaDe(tag)}): ${sobra.map(([n, v]) => `${v} ${n}`).join(', ')}`
   }
   if (lembrete) {
     if (fechado.por) return
