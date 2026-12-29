@@ -5105,7 +5105,7 @@
     function getCanalResponsaveis(canalId, state = null) {
       if (!state) state = ensureDateState(selectedDate);
       const custom = state.acompanhamentoPlantao?.canaisResponsaveis?.[canalId];
-      if (Array.isArray(custom) && custom.length > 0) {
+      if (Array.isArray(custom)) { // lista vazia vale: canal sem atendente definido
         return custom;
       }
       return CANAIS_DEFAULT_RESP[canalId] || [];
