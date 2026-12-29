@@ -147,9 +147,11 @@ async function fecharPlantao(db: any, token: string, destino: string) {
   if (completos < esperados) pendencias.push(`Capturas: ${completos} de ${esperados} horários`)
 
   const tag = (capturas.data || []).filter((c: any) => c.tela === 'setor' && c.metricas?.plantao && turno(horaDe(c)) < fim + 30).at(-1)?.metricas.plantao
+  // Só informa: não é pendência nem entra na saúde do plantão
+  let naTag = ''
   if (tag) {
     const sobra = [['na fila', tag.na_fila], ['no limbo', tag.limbo], ['em andamento', tag.em_andamento]].filter(([, v]) => Number(v) > 0)
-    if (sobra.length) pendencias.push(`Sobrou no plantão: ${sobra.map(([n, v]) => `${v} ${n}`).join(', ')}`)
+    if (sobra.length) naTag = `ℹ️ Na tag Plantão Noturno: ${sobra.map(([n, v]) => `${v} ${n}`).join(', ')}`
   }
   if (lembrete) {
     if (fechado.por) return
@@ -183,6 +185,7 @@ async function fecharPlantao(db: any, token: string, destino: string) {
     await enviarDM(token, destino, [
       `🌙 **Fechamento do plantão ${noite.slice(8, 10)}/${noite.slice(5, 7)}**`,
       pendencias.length ? `⚠️ ${pendencias.length} pendência(s):\n${pendencias.map((p) => `• ${p}`).join('\n')}` : '✅ Todos os lançamentos foram feitos.',
+      naTag,
       fechado.por ? `Encerrado por ${fechado.por}.` : '',
       fechado.observacao ? `Observação: ${fechado.observacao}` : '',
     ].filter(Boolean).join('\n'))
