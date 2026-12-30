@@ -15,8 +15,29 @@ const PADRAO = { fim: '22:00', limiteMin: 30, toleranciaMin: 15, alertas: { ativ
 const minutos = (h: string) => { const [a, b] = h.split(':').map(Number); return a * 60 + b }
 // Antes do meio-dia é a madrugada seguinte do mesmo turno
 const turno = (h: string) => { const m = minutos(h); return m < 720 ? m + 1440 : m }
+// O navegador chama a função só para os testes da tela Integrações Discord
+const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info' }
 const responder = (corpo: unknown, status = 200) =>
-  new Response(JSON.stringify(corpo), { status, headers: { 'Content-Type': 'application/json' } })
+  new Response(JSON.stringify(corpo), { status, headers: { ...CORS, 'Content-Type': 'application/json' } })
+
+// Um exemplo de cada disparo, com números fictícios
+const TESTES: Record<string, string> = {
+  fila: '🚨 **FILA às 20:00** · Suporte: 3 na fila · Plantão Noturno: 1 na fila',
+  captura: '📸 **Plantão às 20:00**\nTV · Suporte | Atendimentos com a tag Plantão Noturno\n(no aviso real, as imagens vão anexadas)',
+  falta: '🚨 **Captura das 20:00 não chegou**\nFaltam: tv-suporte.',
+  semfim: '⏳ **Fila com 3 ticket(s)**: aberto há 35 min (desde 19:25).',
+  lembrete: '⏰ **Falta encerrar o plantão até as 22h**\nOs lançamentos estão em dia. Só falta encerrar.',
+  fechamento: '🌙 **Fechamento do plantão**\n✅ Todos os lançamentos foram feitos.',
+}
+
+// Quem está logado no app e é administrador
+async function ehAdmin(req: Request) {
+  const autorizacao = req.headers.get('authorization')
+  if (!autorizacao) return false
+  const usuario = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, { global: { headers: { Authorization: autorizacao } } })
+  const { data, error } = await usuario.rpc('is_admin')
+  return !error && data === true
+}
 
 // Capturas: uma rodada a cada 30 minutos, de segunda a sexta
 const TELAS = ['tv-suporte', 'setor']
@@ -44,6 +65,32 @@ function rodada(data: string, hora: string) {
   return { noite: dia.toISOString().slice(0, 10), rotulo, passados: agora - inicio, desde: `${data}T${rotulo}:00-03:00` }
 }
 
+// Uma linha com quem está na fila segundo as capturas; vazio quando não há fila
+function avisoFila(capturas: any[], hora: string) {
+  const filas = capturas.flatMap((c) => {
+    const [nome, total] = c.tela === 'tv-suporte' ? ['Suporte', c.metricas?.na_fila]
+      : c.tela === 'setor' ? ['Plantão Noturno', c.metricas?.plantao?.na_fila] : ['', 0]
+    return Number(total) > 0 ? [`${nome}: ${total} na fila`] : []
+  })
+  return filas.length ? `🚨 **FILA às ${hora}** · ${filas.join(' · ')}` : ''
+}
+
+// Envia a cada pessoa. Só falha se ninguém receber, para a nova tentativa não repetir em quem já recebeu
+async function avisar(token: string, destinos: string[], texto: string, imagens: { nome: string; bytes: Uint8Array }[] = []) {
+  const envios: any[] = []
+  let falha: unknown = new Error('Nenhum destinatário configurado')
+  for (const id of destinos) {
+    try {
+      envios.push(await enviarDM(token, id, texto, imagens))
+    } catch (e) {
+      falha = e
+      console.error('DM não enviada:', id, (e as Error).message)
+    }
+  }
+  if (!envios.length) throw falha
+  return envios[0]
+}
+
 async function telasSalvas(db: any, desde: string): Promise<string[]> {
   const { data, error } = await db.from('rotina_gestao_plantao_capturas').select('tela').gte('capturado_em', desde)
   if (error) throw error
@@ -59,7 +106,7 @@ async function reservar(db: any, data: string, chave: string) {
 }
 
 // Rodada incompleta: pede nova execução ao GitHub a cada 10 minutos e avisa depois de 15
-async function vigiarCapturas(db: any, token: string, destino: string) {
+async function vigiarCapturas(db: any, token: string, destinos: string[]) {
   const { data, hora } = agoraLocal()
   const r = rodada(data, hora)
   if (!r) return
@@ -83,9 +130,9 @@ async function vigiarCapturas(db: any, token: string, destino: string) {
   }
 
   const aviso = `print-falta:${r.rotulo}`
-  if (r.passados >= 15 && destino && await reservar(db, noite, aviso)) {
+  if (r.passados >= 15 && destinos.length && await reservar(db, noite, aviso)) {
     try {
-      await enviarDM(token, destino, `🚨 **Captura das ${r.rotulo} não chegou**\nFaltam: ${faltam.join(', ')}.\nDisparo manual: https://github.com/carloosjr/rotina_gestao/actions/workflows/print-plantao.yml`)
+      await avisar(token, destinos, `🚨 **Captura das ${r.rotulo} não chegou**\nFaltam: ${faltam.join(', ')}.\nDisparo manual: https://github.com/carloosjr/rotina_gestao/actions/workflows/print-plantao.yml`)
     } catch (e) {
       await db.from('rotina_gestao_plantao_alertas').delete().eq('data', noite).eq('chave', aviso)
       throw e
@@ -98,7 +145,7 @@ async function vigiarCapturas(db: any, token: string, destino: string) {
 const APP = 'https://monitorplantaonoturno.vercel.app'
 const FECHA_AS = 22 * 60
 
-async function fecharPlantao(db: any, token: string, destino: string) {
+async function fecharPlantao(db: any, token: string, destinos: string[]) {
   const { data, hora } = agoraLocal()
   const dia = new Date(`${data}T12:00:00Z`)
   if (minutos(hora) < 720) dia.setUTCDate(dia.getUTCDate() - 1)
@@ -170,11 +217,11 @@ async function fecharPlantao(db: any, token: string, destino: string) {
       ].join('\n'))
     } catch (e) {
       console.error('Lembrete do fechamento:', (e as Error).message)
-      if (destino) await enviarDM(token, destino, `⚠️ Não consegui mandar o lembrete de fechamento para ${encarregado.nome}. Vale avisar por outro canal.`)
+      if (destinos.length) await avisar(token, destinos, `⚠️ Não consegui mandar o lembrete de fechamento para ${encarregado.nome}. Vale avisar por outro canal.`)
     }
     return
   }
-  if (!destino) return
+  if (!destinos.length) return
   if (!fechado.por) pendencias.push('Plantão não foi encerrado no app')
 
   if (!await reservar(db, noite, 'fechamento')) return
@@ -183,7 +230,7 @@ async function fecharPlantao(db: any, token: string, destino: string) {
       chave: chaveConfig, valor: { ...fechado, resultado: { pendencias, em: new Date().toISOString() } }, updated_at: new Date().toISOString(),
     }, { onConflict: 'chave' })
     if (error) throw error
-    await enviarDM(token, destino, [
+    await avisar(token, destinos, [
       `🌙 **Fechamento do plantão ${noite.slice(8, 10)}/${noite.slice(5, 7)}**`,
       pendencias.length ? `⚠️ ${pendencias.length} pendência(s):\n${pendencias.map((p) => `• ${p}`).join('\n')}` : '✅ Todos os lançamentos foram feitos.',
       naTag,
@@ -226,24 +273,47 @@ async function enviarDM(token: string, destinatario: string, texto: string, imag
 }
 
 serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS })
   const segredo = Deno.env.get('ROTINA_PLANTAO_SEGREDO')
   // O segredo do print (usado pelo GitHub Actions) só permite enviar o print ou o aviso de falha
   const segredoPrint = Deno.env.get('ROTINA_PRINT_SEGREDO')
   const recebido = req.headers.get('x-segredo')
   const doPrint = !!segredoPrint && recebido === segredoPrint
-  if (!doPrint && (!segredo || recebido !== segredo)) return responder({ error: 'não autorizado' }, 401)
+  // Sem segredo, só um administrador logado, e apenas para testar
+  const daTela = !recebido && await ehAdmin(req)
+  if (!daTela && !doPrint && (!segredo || recebido !== segredo)) return responder({ error: 'não autorizado' }, 401)
 
   try {
     const corpo = await req.json().catch(() => ({}))
     const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!)
 
     const { data: configs, error: erroConfig } = await db.from('rotina_operacional_config')
-      .select('chave,valor').in('chave', ['plantao_config', 'discord'])
+      .select('chave,valor').in('chave', ['plantao_config', 'discord', 'plantao_destinos'])
     if (erroConfig) throw erroConfig
     const salvo = configs?.find((c) => c.chave === 'plantao_config')?.valor || {}
     const cfg = { ...PADRAO, ...salvo, alertas: { ...PADRAO.alertas, ...salvo.alertas } }
     const token = String(configs?.find((c) => c.chave === 'discord')?.valor?.botToken || Deno.env.get('DISCORD_BOT_TOKEN') || '').trim()
-    const destino = String(cfg.alertas.destinatario || '').trim()
+    // A supervisão e as pessoas adicionadas na tela Integrações Discord
+    const extras = configs?.find((c) => c.chave === 'plantao_destinos')?.valor?.lista || []
+    const destinos: string[] = [...new Set<string>([cfg.alertas.destinatario, ...extras.map((p: any) => p.id)]
+      .map((id) => String(id || '').trim()).filter(Boolean))]
+
+    if (daTela) {
+      const texto = TESTES[corpo.testar]
+      if (!texto) return responder({ error: 'teste desconhecido' }, 400)
+      let para = destinos
+      if (corpo.testar === 'lembrete') {
+        const { data: conf, error } = await db.from('rotina_operacional_config').select('valor').eq('chave', 'plantao_encarregado').maybeSingle()
+        if (error) throw error
+        para = conf?.valor?.id ? [String(conf.valor.id)] : []
+      }
+      let enviados = 0
+      for (const id of para) {
+        await enviarDM(token, id, `🧪 **TESTE** (nada aconteceu de verdade)\n${texto}`)
+          .then(() => enviados++, (e) => console.error('Teste não enviado:', id, e.message))
+      }
+      return responder({ enviados, total: para.length })
+    }
 
     if (doPrint) {
       const agora = agoraLocal()
@@ -262,7 +332,8 @@ serve(async (req) => {
       const salvos: string[] = []
       const naoSalvas: string[] = []
 
-      for (const c of (corpo.capturas || []).filter((x: any) => NOMES[x.tela] && !jaSalvas.includes(x.tela))) {
+      const novas = (corpo.capturas || []).filter((x: any) => NOMES[x.tela] && !jaSalvas.includes(x.tela))
+      for (const c of novas) {
         const bytes = Uint8Array.from(atob(c.imagem), (ch) => ch.charCodeAt(0))
         imagens.push({ nome: c.tela, bytes })
         try {
@@ -285,7 +356,8 @@ serve(async (req) => {
       if (!imagens.length && !falhas.length) return responder({ ok: true, salvos, repetido: true })
       // Falha na DM não desfaz o que foi salvo; a execução fica marcada como erro no GitHub
       let dm = true
-      await enviarDM(token, destino, [
+      await avisar(token, destinos, [
+        avisoFila(novas, horaLocal),
         `📸 **Plantão às ${horaLocal}**`,
         imagens.map((x) => NOMES[x.nome]).join(' | '),
         falhas.length ? `⚠️ Não consegui capturar: ${falhas.join(', ')}. Veja a execução em Actions no GitHub.` : '',
@@ -295,13 +367,13 @@ serve(async (req) => {
     }
 
     if (corpo.teste) {
-      const envio = await enviarDM(token, destino, '✅ Teste dos alertas do plantão noturno. Os avisos vão chegar por aqui, de segunda a sexta.')
+      const envio = await avisar(token, destinos, '✅ Teste dos alertas do plantão noturno. Os avisos vão chegar por aqui, de segunda a sexta.')
       return responder({ ok: true, teste: true, ...envio })
     }
     // Vale mesmo com os demais alertas desligados; um erro aqui não interrompe os outros
-    if (!corpo.simular) await vigiarCapturas(db, token, destino).catch((e) => console.error('Vigia das capturas:', (e as Error).message))
-    if (!corpo.simular) await fecharPlantao(db, token, destino).catch((e) => console.error('Fechamento:', (e as Error).message))
-    if (!cfg.alertas.ativo || !destino) return responder({ ok: true, motivo: 'alertas desligados' })
+    if (!corpo.simular) await vigiarCapturas(db, token, destinos).catch((e) => console.error('Vigia das capturas:', (e as Error).message))
+    if (!corpo.simular) await fecharPlantao(db, token, destinos).catch((e) => console.error('Fechamento:', (e as Error).message))
+    if (!cfg.alertas.ativo || !destinos.length) return responder({ ok: true, motivo: 'alertas desligados' })
 
     // Data e hora locais; `simular` permite conferir outro momento sem enviar nada
     const partes = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
@@ -343,7 +415,7 @@ serve(async (req) => {
     if (!chaves.length) return responder({ ok: true, enviados: 0 })
 
     try {
-      await enviarDM(token, destino, `**Plantão ${data.slice(8, 10)}/${data.slice(5, 7)} · ${hora}**\n` +
+      await avisar(token, destinos, `**Plantão ${data.slice(8, 10)}/${data.slice(5, 7)} · ${hora}**\n` +
         alertas.filter((x) => chaves.includes(x.chave)).map((x) => x.texto).join('\n'))
     } catch (e) {
       await db.from('rotina_gestao_plantao_alertas').delete().eq('data', data).in('chave', chaves)
